@@ -1,0 +1,5 @@
+# Data dan rahasia tidak boleh masuk repositori publik
+*data*
+.env*
+*.xlsx
+*.csv

@@ -1,0 +1,44 @@
+# Rumah Kita: panduan pemasangan
+
+Grup WhatsApp → Fonnte (nomor bot) → Supabase → web. Cadangan harian → Google Spreadsheet.
+
+## 1. Database (Supabase)
+1. Buat proyek, region Singapore. SQL Editor: jalankan `supabase/1_skema.sql`, lalu file data awal (disimpan pribadi, tidak ada di repositori).
+2. Authentication > Users > Add user untuk tiap anggota. Matikan pendaftaran umum (Allow new users to sign up).
+3. SQL Editor (ganti contoh ini; nomor diawali 62):
+
+       insert into akses values ('istri@email.com','Istri','istri'), ('suami@email.com','Suami','suami');
+       insert into anggota values ('628111','Istri','istri'), ('628222','Suami','suami');
+
+## 2. Fungsi server
+Edge Functions: buat `wa-webhook` (index.ts + parser.js) dan `cadangan` (index.ts). Untuk keduanya **matikan "Verify JWT"**; masing-masing memakai kunci sendiri.
+Secrets: `WEBHOOK_KEY`, `BACKUP_KEY` (dua teks acak panjang yang berbeda) dan `FONNTE_TOKEN`.
+
+## 3. WhatsApp (Fonnte)
+1. Siapkan nomor khusus bot, masukkan ke grup keluarga.
+2. fonnte.com: tambah device, pindai QR, Autoread ON, aktifkan pesan grup, isi Webhook:
+   `https://ID-PROYEK.supabase.co/functions/v1/wa-webhook?key=WEBHOOK_KEY`
+3. Kirim satu pesan di grup, jalankan `select * from log_webhook order by id desc;`, salin `pengirim`:
+
+       insert into grup values ('ID_GRUP','Keluarga');
+
+## 4. Web
+Isi `web/config.js` (Project URL dan anon/publishable key, **bukan** service_role). Seret folder `web` saja ke app.netlify.com/drop.
+
+## 5. Cadangan Google Spreadsheet
+Buat spreadsheet baru (jangan spreadsheet lama), tempel `cadangan-google-sheet/Kode.gs`, ikuti petunjuk di baris atasnya.
+Bagikan hanya kepada suami/istri. Cadangan berjalan tiap malam, satu arah (mengubah spreadsheet tidak mengubah web).
+
+## Siapa melihat apa
+| | Suami/Istri | Anak |
+|---|---|---|
+| Uang rumah tangga, proyek | ya | tidak |
+| Buku pribadi | ya, kecuali disembunyikan pemiliknya | tidak |
+| Jadwal | semua | jadwal anak dan keluarga |
+| Perintah WA | semua | hanya `agenda` |
+
+Balasan bot di grup terlihat oleh semua anggota grup. Jika anak ada di grup, ia bisa membaca balasan saldo.
+
+## Batasan
+- Fonnte bukan API resmi WhatsApp: nomor bot bisa diblokir, pesan melewati server Fonnte, paket gratis dibatasi.
+- Sambungan Fonnte, fungsi server, dan cadangan Sheet belum diuji di layanan aslinya.

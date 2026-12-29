@@ -1,0 +1,81 @@
+// Pembaca pesan WhatsApp -> transaksi. Dipakai oleh webhook DAN simulator di web.
+export function rupiah(n){return (n<0?'-':'')+'Rp'+Math.abs(Math.round(n)).toLocaleString('id-ID')}
+
+const NUM=/(^|[\s:=(])([+-])?\s*(rp\.?\s*)?(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d{1,2})?)\s*(ribu|rb|k|juta|jt)?(?=$|[\s,.)!])/gi;
+
+export function cariNominal(teks){
+  const hasil=[];
+  for(const m of teks.matchAll(NUM)){
+    const [utuh,depan,tanda,rp,angka,suf]=m;
+    let n=/^\d{1,3}([.,]\d{3})+$/.test(angka)?Number(angka.replace(/[.,]/g,'')):Number(angka.replace(',','.'));
+    const s=(suf||'').toLowerCase();
+    if(['ribu','rb','k'].includes(s))n*=1000; else if(['juta','jt'].includes(s))n*=1e6;
+    n=Math.round(n);
+    if(n<500||n>1e9)continue;
+    hasil.push({n,tanda:tanda||'',kuat:!!(s||rp),mulai:m.index+depan.length,akhir:m.index+utuh.length});
+  }
+  hasil.sort((a,b)=>(b.kuat-a.kuat)||(b.n-a.n));
+  return hasil[0]||null;
+}
+
+const bersih=s=>s.toLowerCase().replace(/[^a-z0-9+ ]+/g,' ').replace(/\s+/g,' ').trim();
+
+// kategori: [{nama, kelompok, alias:"a,b,c", buku}]
+export function cariKategori(teks,kategori){
+  const t=' '+bersih(teks)+' ';let terbaik=null,skor=0;
+  for(const k of kategori){
+    for(const a of [k.nama,...String(k.alias||'').split(',')]){
+      const x=bersih(a);
+      if(x&&t.includes(' '+x+' ')){
+        const s=x.length+(x===bersih(k.nama)?100:0);
+        if(s>skor){skor=s;terbaik=k}
+      }
+    }
+  }
+  return terbaik;
+}
+
+// Hasil: {jenis:'perintah',perintah,buku} | {jenis:'transaksi',daftar:[...]} | {jenis:'abaikan'}
+export function bacaPesan(pesan,kategori,bukuDefault='rumah',pribadi='istri'){
+  const daftar=[];
+  const awal=String(pesan||'').trim();
+  const p=bersih(awal);
+  const mp=p.match(/^(saldo|rekap|batal|bantuan|agenda|jadwal)(?: (rt|rumah|pribadi|pr))?$/);
+  if(mp)return {jenis:'perintah',perintah:mp[1],buku:mp[2]?(['pribadi','pr'].includes(mp[2])?pribadi:'rumah'):bukuDefault};
+  for(let baris of awal.split('\n')){
+    baris=baris.trim();
+    if(!baris||baris.includes('?')||/^[✅❌📊ℹ]/u.test(baris))continue;
+    let buku=bukuDefault,tegas=false;
+    const mb=baris.match(/^(rt|rumah|pribadi|pr)\b\s*:?\s*/i);
+    if(mb){tegas=true;buku=/^(pribadi|pr)$/i.test(mb[1])?pribadi:'rumah';baris=baris.slice(mb[0].length)}
+    const nom=cariNominal(baris);
+    if(!nom)continue;
+    const sisa=(baris.slice(0,nom.mulai)+' '+baris.slice(nom.akhir)).replace(/\s+/g,' ').trim();
+    const perintahMasuk=/^(masuk|terima|pemasukan)\b/i.test(sisa)||nom.tanda==='+';
+    const perintahKeluar=/^(keluar|bayar|beli|catat)\b/i.test(sisa);
+    const teks=sisa.replace(/^(masuk|terima|pemasukan|keluar|catat)\b\s*/i,'');
+    const milik=kategori.filter(k=>k.buku===buku);
+    let kat=cariKategori(teks,perintahMasuk?milik.filter(k=>k.kelompok==='Pendapatan'):milik);
+    // Kategori hanya ada di buku lain (mis. "gaji sima") -> pindah ke buku itu.
+    if(!kat&&!tegas){const lain=cariKategori(teks,kategori.filter(k=>k.buku!==buku&&(!perintahMasuk||k.kelompok==='Pendapatan')));if(lain){kat=lain;buku=lain.buku}}
+    // Obrolan biasa tidak dicatat: perlu kategori dikenal, kata perintah, atau pesan pendek bernominal jelas.
+    const pendek=nom.kuat&&baris.split(/\s+/).length<=6;
+    if(!kat&&!perintahMasuk&&!perintahKeluar&&!pendek)continue;
+    const kelompok=kat?kat.kelompok:(perintahMasuk?'Pendapatan':'Keinginan');
+    daftar.push({buku,jumlah:nom.n,kelompok,kategori:kat?kat.nama:'Lainnya',catatan:teks,dikenali:!!kat});
+  }
+  return daftar.length?{jenis:'transaksi',daftar}:{jenis:'abaikan'};
+}
+
+// Periode anggaran, mis. mulai tanggal 28: "2026-12" = 28 Nov s.d. 27 Des.
+export function periode(tgl,mulai){
+  let [y,m,d]=tgl.split('-').map(Number);
+  if(mulai>1&&d>=mulai){m++;if(m>12){m=1;y++}}
+  return y+'-'+String(m).padStart(2,'0');
+}
+export function rentang(p,mulai){
+  const [y,m]=p.split('-').map(Number);
+  const iso=d=>d.toISOString().slice(0,10);
+  return mulai>1?[iso(new Date(Date.UTC(y,m-2,mulai))),iso(new Date(Date.UTC(y,m-1,mulai-1)))]
+    :[iso(new Date(Date.UTC(y,m-1,1))),iso(new Date(Date.UTC(y,m,0)))];
+}
