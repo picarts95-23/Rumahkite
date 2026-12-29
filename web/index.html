@@ -409,14 +409,14 @@ document.addEventListener('submit',async e=>{
   gambar();
 });
 async function mulai(){
-  if(!DEMO){
+  if(!DEMO)try{
     if(!sb){const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');sb=createClient(K.url,K.anonKey)}
     const {data:{session}}=await sb.auth.getSession();
     if(!session){$('#nav').innerHTML='';$('#app').innerHTML=pantai('<div><h1>Rumah Kita</h1><div>Tenang mengatur, hangat bersama</div></div>')+'<form id="fMasuk" class="kartu form" style="max-width:380px;margin:12vh auto"><h1 class="penuh">🌊 Rumah Kita</h1><p class="penuh redup">Khusus anggota keluarga.</p><input class="penuh" type="email" name="email" placeholder="Email" required><input class="penuh" type="password" name="sandi" placeholder="Kata sandi" required><button class="utama penuh">Masuk</button></form>';return}
     const {data}=await sb.from('akses').select('nama,peran').maybeSingle();
     if(!data){$('#app').textContent='Email ini bukan anggota keluarga yang terdaftar.';await sb.auth.signOut();return}
     SAYA=data;
-  }
+  }catch(err){$('#app').textContent='Tidak bisa tersambung ke server: '+err.message;return}
   try{await muat();await prosesRutin()}catch(err){$('#app').textContent='Gagal memuat data: '+err.message;return}
   S.per=periode(hariIni(),D.atur.tanggal_mulai);
   gambar();

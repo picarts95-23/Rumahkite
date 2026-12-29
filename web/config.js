@@ -1,1 +1,1 @@
-window.KONFIG = { url: "https://ncgnajvluawxrzvryjpt.supabase.co", anonKey: "" }; // isi dengan publishable key (bukan secret/service_role)
+window.KONFIG = { url: "https://ncgnajvluawxrzvryjpt.supabase.co", anonKey: "sb_publishable_Clx3gdCzcxZrj9xgJhoJ6Q_fta8ipLe" }; // publishable key (aman untuk web); jangan pernah isi secret/service_role
