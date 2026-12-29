@@ -8,10 +8,11 @@ const angka = (s: string) => String(s ?? "").replace(/\D/g, "");
 const hariIni = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Pontianak" }).format(new Date());
 
 async function balas(target: string, message: string) {
-  if (!TOKEN) return;
-  await fetch("https://api.fonnte.com/send", {
-    method: "POST", headers: { Authorization: TOKEN }, body: new URLSearchParams({ target, message }),
+  if (!TOKEN) { console.log("BALASAN GAGAL: FONNTE_TOKEN kosong"); return; }
+  const r = await fetch("https://api.fonnte.com/send", {
+    method: "POST", headers: { Authorization: TOKEN.trim() }, body: new URLSearchParams({ target, message }),
   });
+  console.log("JAWABAN FONNTE:", r.status, await r.text());
 }
 
 async function agenda(peran: string) {
