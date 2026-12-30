@@ -10,6 +10,8 @@ Grup WhatsApp → Fonnte (nomor bot) → Supabase → web. Cadangan harian → G
        insert into akses values ('istri@email.com','Istri','istri'), ('suami@email.com','Suami','suami');
        insert into anggota values ('628111','Istri','istri'), ('628222','Suami','suami');
 
+4. SQL Editor: jalankan `supabase/3_pengaturan.sql` (menu Profil dan masuk dengan nomor HP).
+
 ## 2. Fungsi server
 Edge Functions: buat `wa-webhook` (index.ts + parser.js) dan `cadangan` (index.ts). Untuk keduanya **matikan "Verify JWT"**; masing-masing memakai kunci sendiri.
 Secrets: `WEBHOOK_KEY`, `BACKUP_KEY` (dua teks acak panjang yang berbeda) dan `FONNTE_TOKEN`.
