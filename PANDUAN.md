@@ -15,6 +15,9 @@ Grup WhatsApp → Fonnte (nomor bot) → Supabase → web. Cadangan harian → G
 5. SQL Editor: jalankan `supabase/4_ramadhan_resep.sql` (Ramadhan, Resep, warna jadwal).
 
 6. SQL Editor: jalankan `supabase/5_kalender_sehat.sql` (Kalender, Sehat, pengingat), lalu perbarui fungsi WhatsApp.
+7. SQL Editor: jalankan `supabase/6_latihan_menu.sql` (jadwal dan pengingat latihan, menu 30 hari), lalu perbarui fungsi WhatsApp dari `supabase/pasang-di-dashboard/wa-webhook.ts`.
+
+Pengingat vitamin diatur di web: Sehat › Vitamin. Jadwal latihan dan jamnya: Sehat › Pengaturan. Ketik `pengingat` di grup untuk melihat daftarnya.
 
 ## 2. Fungsi server
 Edge Functions: buat `wa-webhook` (index.ts + parser.js) dan `cadangan` (index.ts). Untuk keduanya **matikan "Verify JWT"**; masing-masing memakai kunci sendiri.

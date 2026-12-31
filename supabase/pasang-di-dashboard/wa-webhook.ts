@@ -99,6 +99,10 @@ async function balas(target: string, message: string) {
   console.log("JAWABAN FONNTE:", r.status, await r.text());
 }
 
+const SESI: Record<string, string> = { A: "Tubuh bawah", B: "Tubuh atas", C: "Seluruh badan", K: "Kardio dan perut" };
+// Sesi latihan orang tersebut pada tanggal itu; kosong berarti istirahat.
+const sesiLatih = (p: any, t: string) => SESI[String(p?.hari_latih ?? "").split(",")[(new Date(t + "T00:00:00Z").getUTCDay() + 6) % 7]] ?? "";
+
 async function agenda(peran: string) {
   const t = hariIni(), [, m, d] = t.split("-").map(Number);
   const hari = (new Date(t + "T00:00:00Z").getUTCDay() + 6) % 7 + 1;
@@ -106,7 +110,24 @@ async function agenda(peran: string) {
   const ada = (data ?? []).filter((a: any) =>
     a.frekuensi === "harian" || a.frekuensi === "pekanan" ? a.hari.includes(hari)
       : a.frekuensi === "bulanan" ? a.tanggal === d : a.tanggal === d && a.bulan === m);
-  return "🗓️ Agenda hari ini:\n" + (ada.map((a: any) => `• ${a.mulai} ${a.judul}`).join("\n") || "Kosong.");
+  let teks = "🗓️ Agenda hari ini:\n" + (ada.map((a: any) => `• ${a.mulai} ${a.judul}`).join("\n") || "Kosong.");
+  if (peran === "anak") return teks;
+  const { data: acara } = await db.from("acara").select("*").in("untuk", [peran, "semua"]).lte("tanggal", t);
+  const kini = (acara ?? []).filter((a: any) => (a.sampai || a.tanggal) >= t);
+  if (kini.length) teks += "\n\n📅 Acara:\n" + kini.map((a: any) => `• ${a.jam ? a.jam + " " : ""}${a.judul}`).join("\n");
+  const { data: prof } = await db.from("sehat_profil").select("*").eq("peran", peran).maybeSingle();
+  const sesi = sesiLatih(prof, t);
+  if (sesi) teks += `\n\n🏋️ Latihan: ${sesi}${prof.jam_latih ? " pukul " + prof.jam_latih : ""}`;
+  return teks;
+}
+
+async function daftarPengingat(peran: string) {
+  const { data: vit, error } = await db.from("vitamin").select("*").eq("aktif", true).order("jam");
+  if (error) return "ℹ️ Pengingat belum diaktifkan.";
+  const { data: prof } = await db.from("sehat_profil").select("*").eq("peran", peran).maybeSingle();
+  const baris = (vit ?? []).filter((v: any) => v.peran === peran).map((v: any) => `💊 ${v.jam} ${v.nama}`);
+  if (prof?.ingat_latih && prof.jam_latih) baris.push(`🏋️ ${prof.jam_latih} Latihan (pada hari latihan)`);
+  return "⏰ Pengingat Anda:\n" + (baris.join("\n") || "Belum ada. Atur di web: Sehat › Pengaturan.");
 }
 
 async function ringkas(buku: any) {
@@ -134,6 +155,18 @@ async function pengingat() {
     await db.from("vitamin").update({ terakhir: hari }).eq("id", v.id);
     await balas(grup.id, `💊 Pengingat untuk ${nama(v.peran)}: ${v.nama}`); n++;
   }
+  // Latihan: pada hari latihan, sekali, kalau belum ditandai selesai.
+  const { data: prof } = await db.from("sehat_profil").select("*");
+  for (const p of prof ?? []) {
+    const sesi = sesiLatih(p, hari);
+    if (!p.ingat_latih || !p.jam_latih || !sesi || p.latih_diingatkan === hari) continue;
+    const lewat = kini - keMenit(p.jam_latih);
+    if (lewat < 0 || lewat > 60) continue;
+    await db.from("sehat_profil").update({ latih_diingatkan: hari }).eq("peran", p.peran);
+    const { data: selesai } = await db.from("latihan_log").select("*").eq("peran", p.peran).eq("tanggal", hari);
+    if (selesai?.length) continue;
+    await balas(grup.id, `🏋️ Waktunya latihan, ${nama(p.peran)}: ${sesi}. Setelah selesai ketik: latihan selesai`); n++;
+  }
   // Acara diingatkan sehari sebelumnya, mulai pukul 06.00.
   if (kini >= 360) {
     const { data: ac } = await db.from("acara").select("*").eq("ingatkan", true).in("tanggal", [hari, besok]);
@@ -148,6 +181,7 @@ async function pengingat() {
 async function sehat(orang: any, pesan: string): Promise<string | null> {
   const t = pesan.trim(), hari = hariIni(), peran = orang.peran;
   if (peran === "anak") return null;
+  if (/^pengingat$/i.test(t)) return await daftarPengingat(peran);
   const b = t.match(/^berat\s*:?\s*(\d{2,3}(?:[.,]\d{1,2})?)\s*(kg)?$/i);
   if (b) {
     const berat = +b[1].replace(",", ".");
@@ -244,7 +278,7 @@ Deno.serve(async (req) => {
 
   if (hasil.jenis === "perintah") {
     if (hasil.perintah === "bantuan") {
-      await balas(tujuan, "ℹ️ Contoh:\ngalon 22rb\nsayur 15.000 bayam\npribadi jajan 40rb\nmasuk 1jt nafkah\n\nSehat: kal nasi putih 1, telur rebus | berat 61 | latihan selesai\n\nPerintah: saldo | saldo pribadi | agenda | batal");
+      await balas(tujuan, "ℹ️ Contoh:\ngalon 22rb\nsayur 15.000 bayam\npribadi jajan 40rb\nmasuk 1jt nafkah\n\nSehat: kal nasi putih 1, telur rebus | berat 61 | latihan selesai\n\nPerintah: saldo | saldo pribadi | agenda | pengingat | batal");
     } else if (hasil.perintah === "batal") {
       const { data: t } = await db.from("transaksi").select("*").eq("nomor", nomor)
         .order("dibuat", { ascending: false }).limit(1).maybeSingle();

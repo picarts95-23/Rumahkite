@@ -89,6 +89,9 @@ nav .judul{font:700 19px ui-serif,Georgia,serif;padding:4px 12px 12px}
 .kal small{font-size:9.5px;line-height:1.15;background:var(--lunak);color:var(--tinta);border-radius:5px;padding:1px 3px;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .statistik{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:8px 0}.statistik div{background:var(--lunak);border-radius:14px;padding:10px}.statistik b{display:block;font-size:19px}.statistik small{color:var(--redup)}
 @media(min-width:700px){.pantai.kecil svg.alam{height:150px;margin-top:-66px}}
+.figur{width:100%;max-width:210px;display:block;margin:0 auto;background:var(--lunak);border-radius:14px}.figur polyline{fill:none;stroke:var(--utama);stroke-width:7;stroke-linecap:round;stroke-linejoin:round}.figur .kpl{fill:var(--utama)}.figur .bbn{fill:var(--koral)}.figur .lantai{stroke:var(--redup);stroke-width:2}
+.gerak{display:grid;grid-template-columns:minmax(120px,200px) minmax(0,1fr);gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--garis)}
+.pekan th.acr{font-weight:400;font-size:11px;background:var(--padat);vertical-align:top}
 </style></head><body><main id="app"></main><nav id="nav" aria-label="Menu"></nav><div id="tirai"></div>
 <script src="config.js"></script>
 
@@ -222,7 +225,7 @@ function lengkapi(d){
   return d;
 }
 let D,SAYA={nama:'Ibu',peran:'istri'};
-let S={tab:'beranda',sub:'ringkas',buku:'rumah',per:null,ubah:null,tglJ:hariIni(),untuk:null,frek:'harian',chat:[],rhari:null,resep:null,katR:'Semua',belum:false,kbulan:null,ktgl:null,acara:null,sehat:'ringkas',orang:null,latih:null,tempat:'rumah',belum2:false,menu:''};
+let S={tab:'beranda',sub:'ringkas',buku:'rumah',per:null,ubah:null,tglJ:hariIni(),untuk:null,frek:'harian',chat:[],rhari:null,resep:null,katR:'Semua',belum:false,kbulan:null,ktgl:null,acara:null,sehat:'ringkas',orang:null,latih:null,tempat:null,belum2:false,belum3:false,hmenu:null,menu:''};
 const dewasa=()=>SAYA.peran!=='anak';
 const TAMPIL={warna:'laut',mode:'ikut',huruf:'normal',gambar:'penuh',awal:'beranda',jadwal:'tabel',ringkas:'batang',catatan:'daftar',resep:'kartu',rmd:'harian'};
 try{Object.assign(TAMPIL,JSON.parse(localStorage.getItem('rk-tampilan')))}catch{}
@@ -253,6 +256,7 @@ async function muat(hanya){
   const d={};for(const t of TABEL)d[t]=await ambil(t);d.atur=d.pengaturan[0];
   S.belum=false;for(const t of TAMBAHAN)try{d[t]=await ambil(t)}catch{d[t]=[];S.belum=true}
   S.belum2=false;for(const t of SEHAT)try{d[t]=await ambil(t)}catch{d[t]=[];S.belum2=true}
+  S.belum3=false;if(!S.belum2)S.belum3=!!(await sb.from('sehat_profil').select('hari_latih').limit(1)).error;
   d.atur.ramadhan_mulai??='2027-02-08';D=d;
 }
 async function tulis(tabel,aksi,isi){
@@ -332,6 +336,11 @@ const h2=(e,t)=>`<h2><span class="em" aria-hidden="true">${e}</span>${t}</h2>`;
 const rentangTeks=p=>{const [a,b]=rentang(p,D.atur.tanggal_mulai),o={day:'numeric',month:'short'};return tgl(a,o)+' – '+tgl(b,{...o,year:'numeric'})};
 
 /* ---------- halaman ---------- */
+function kartuSehat(){
+  if(!dewasa())return '';const p=SAYA.peran,t=hariIni(),g=hitungGizi(profil(p),p),mulai=aturLatih(p).mulai||t.slice(0,8)+'01',m=menuHari(((selisih(mulai,t)%30)+30)%30);
+  const total=D.makan_log.filter(x=>x.peran===p&&x.tanggal===t).reduce((a,x)=>a+x.kalori,0);
+  return `<div class="kartu">${h2('🥗','Menu dan kalori hari ini')}${m.slice(0,3).map((x,i)=>`<div class="item"><div class="isi">${x[0]}<small>${WAKTU[i]} · ±${x[1]} kkal</small></div></div>`).join('')}<p>Sudah dicatat: <b>${total} kkal</b>${g?.target?` dari ${g.target}`:''}</p><button data-ke-sehat="menu">Resep dan menu 30 hari</button></div>`;
+}
 function vBeranda(){
   const t=hariIni(),ag=agendaHari(t,SAYA.peran),n=ag.filter(a=>sudah(a,t)).length;
   const jam=+new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Pontianak',hour:'2-digit',hour12:false}).format(new Date());
@@ -348,7 +357,7 @@ function vBeranda(){
   }else hero=pantai(`<div><div class="redup">${salam} · ${tgl(t,{weekday:'long',day:'numeric',month:'long'})}</div><div class="besar">Halo, ${esc(SAYA.nama)}!</div></div>`);
   if(dewasa())hero+=`<div class="aksi"><button data-buka="keluar"><span>➖</span>Catat pengeluaran</button><button data-buka="masuk"><span>➕</span>Catat pemasukan</button><button data-agenda="baru"><span>🗓️</span>Tambah agenda</button></div>`;
   const kr=hariKe();if(kr>-45&&kr<=30)hero+=`<button class="menu" data-tab="ramadhan">${bul('🌙')}<span class="isi"><b>${kr<1?`Ramadhan ${1-kr} hari lagi`:`Ramadhan hari ke-${kr}`}</b><small>Buka catatan ibadah</small></span><span>›</span></button>`;
-  return hero+`<div class="kisi"><div class="kartu"><div class="baris">${h2('☀️','Agenda hari ini')}<span class="redup">${n}/${ag.length} selesai</span></div><div class="meter"><i style="width:${ag.length?n/ag.length*100:0}%"></i></div>${ag.filter(a=>!sudah(a,t)).slice(0,7).map(a=>itemAgenda(a,t)).join('')||kosong(ag.length?'Semua selesai. Alhamdulillah.':'Tidak ada agenda.')}<button data-tab="jadwal" style="margin-top:8px">Lihat semua jadwal</button></div>${kanan}</div>`;
+  return hero+`<div class="kisi"><div class="kartu"><div class="baris">${h2('☀️','Agenda hari ini')}<span class="redup">${n}/${ag.length} selesai</span></div><div class="meter"><i style="width:${ag.length?n/ag.length*100:0}%"></i></div>${ag.filter(a=>!sudah(a,t)).slice(0,7).map(a=>itemAgenda(a,t)).join('')||kosong(ag.length?'Semua selesai. Alhamdulillah.':'Tidak ada agenda.')}<button data-tab="jadwal" style="margin-top:8px">Lihat semua jadwal</button></div>${kartuKegiatan(t,SAYA.peran,'📅 Acara dan latihan hari ini')}${kartuSehat()}${kanan}</div>`;
 }
 const pil=(nama,daftar,aktif)=>`<div class="pil">${daftar.map(([v,l])=>`<button data-pil="${nama}" data-v="${v}" class="${String(v)===String(aktif)?'aktif':''}">${esc(l)}</button>`).join('')}</div>`;
 const opsiKat=(buku,pilih)=>['Kebutuhan','Keinginan','Masa Depan','Pendapatan'].map(g=>`<optgroup label="${g}">${D.kategori.filter(k=>k.buku===buku&&k.kelompok===g).map(k=>`<option value="${k.id}" ${k.nama===pilih?'selected':''}>${esc(k.nama)}</option>`).join('')}</optgroup>`).join('');
@@ -425,7 +434,7 @@ function tabelPekan(untuk){
     td+=`<td class="isi" colspan="${w}" rowspan="${t}" style="background:${bg};color:${fg}" ${dewasa()?`data-agenda="${a.id}"`:''}>${esc(k)}</td>`;
   }return `<tr><td class="jam">${jam(b.m)}<br>${jam(b.e)}</td>${td}</tr>`}).join('');
   const kini=noHari(hariIni());
-  return `<div class="geser" id="geserPekan"><table class="pekan"><thead><tr><th>Waktu</th>${HARI.map((h,i)=>`<th class="${i+1===kini?'kini':''}">${h}</th>`).join('')}</tr></thead><tbody>${html}</tbody></table></div>
+  return `<div class="geser" id="geserPekan"><table class="pekan"><thead><tr><th>Waktu</th>${HARI.map((h,i)=>`<th class="${i+1===kini?'kini':''}">${h}<br><small>${+geser(hariIni(),i+1-kini).slice(8)}</small></th>`).join('')}</tr><tr><th>Acara</th>${HARI.map((h,i)=>`<th class="acr">${kegiatanHari(geser(hariIni(),i+1-kini),untuk).map(x=>`<div>${x.jam?esc(x.jam)+' ':''}${esc(x.judul)}${untuk==='semua'&&x.latih?' ('+NAMA[x.latih]+')':''}</div>`).join('')}</th>`).join('')}</tr></thead><tbody>${html}</tbody></table></div>
   <p class="redup">Geser ke samping untuk melihat semua hari.${dewasa()?' Ketuk kotak berwarna untuk mengubahnya.':''}${untuk==='semua'?' Biru muda menandai kegiatan suami.':''}</p>${tanpa.length?`<div class="kartu"><h2>Tanpa jam</h2>${tanpa.map(barisAgenda).join('')}</div>`:''}`;
 }
 function vFormAgenda(){
@@ -450,10 +459,11 @@ function vJadwal(){
   if(m==='tabel')isi=tabelPekan(untuk);
   else if(m==='hari'){
     const ag=agendaHari(t,untuk);
-    isi=`<div class="minggu">${HARI.map((h,i)=>{const d=geser(semingguAwal,i);return `<button data-pil="tglJ" data-v="${d}" class="${d===t?'aktif':''}"><small>${h.slice(0,3)}</small><b>${+d.slice(8)}</b></button>`}).join('')}</div>`+`<div class="kartu"><h2>${tgl(t,{weekday:'long',day:'numeric',month:'long'})}</h2>${ag.map(a=>itemAgenda(a,t)).join('')||kosong('Tidak ada agenda.')}</div>`;
+    isi=`<div class="minggu">${HARI.map((h,i)=>{const d=geser(semingguAwal,i);return `<button data-pil="tglJ" data-v="${d}" class="${d===t?'aktif':''}"><small>${h.slice(0,3)}</small><b>${+d.slice(8)}</b></button>`}).join('')}</div>`+`${kartuKegiatan(t,untuk,'📅 Acara dan latihan')}<div class="kartu"><h2>${tgl(t,{weekday:'long',day:'numeric',month:'long'})}</h2>${ag.map(a=>itemAgenda(a,t)).join('')||kosong('Tidak ada agenda.')}</div>`;
   }else{
     const ag=D.agenda.filter(a=>a.frekuensi===f&&bolehLihat(a,untuk)).sort((a,b)=>(a.mulai||'99').localeCompare(b.mulai||'99'));
-    isi=pil('frek',Object.entries(FREK),f)+`<div class="kartu"><h2>Agenda ${FREK[f].toLowerCase()}</h2>${ag.map(barisAgenda).join('')||kosong('Belum ada. Tekan "Tambah agenda".')}</div>`;
+    const datang=acaraBoleh().filter(a=>(a.sampai||a.tanggal)>=hariIni()&&(untuk==='semua'||a.untuk===untuk||a.untuk==='semua')).sort((a,b)=>a.tanggal.localeCompare(b.tanggal));
+    isi=(datang.length?`<div class="kartu"><h2>📅 Acara mendatang</h2>${datang.slice(0,8).map(barisAcara).join('')}</div>`:'')+pil('frek',Object.entries(FREK),f)+`<div class="kartu"><h2>Agenda ${FREK[f].toLowerCase()}</h2>${ag.map(barisAgenda).join('')||kosong('Belum ada. Tekan "Tambah agenda".')}</div>`;
   }
   return pantai(`<div><h1>Jadwal</h1><div class="redup">Tabel pekanan, per hari, atau daftar</div></div>`,true)
   +(dewasa()?'<button class="utama" data-agenda="baru" style="width:100%;margin-bottom:12px">＋ Tambah agenda</button>':'')
@@ -542,7 +552,9 @@ const acaraBoleh=()=>D.acara.filter(a=>dewasa()||['anak','semua'].includes(a.unt
 function isiTanggal(t){
   const ac=acaraBoleh().filter(a=>a.tanggal<=t&&(a.sampai||a.tanggal)>=t).map(a=>({acara:a,judul:a.judul}));
   const ag=D.agenda.filter(a=>['bulanan','tahunan'].includes(a.frekuensi)&&berlaku(a,t)&&(dewasa()||['anak','semua'].includes(a.untuk))).map(a=>({judul:a.judul}));
-  return [...ac,...ag];
+  const lt=kegiatanHari(t,'semua').filter(x=>x.latih&&x.latih===SAYA.peran);
+  const r=selisih(D.atur.ramadhan_mulai,t)+1,rm=r>=1&&r<=30?[{judul:'Ramadhan '+r}]:[];
+  return [...rm,...ac,...ag,...lt];
 }
 const barisAcara=a=>`<div class="item">${bul(JENIS[a.jenis]||'📌')}<div class="isi">${esc(a.judul)}<small>${tgl(a.tanggal,{weekday:'short',day:'numeric',month:'short',year:'numeric'})}${a.sampai&&a.sampai!==a.tanggal?' – '+tgl(a.sampai,{day:'numeric',month:'short'}):''}${a.jam?' · '+esc(a.jam):''}${a.catatan?' · '+esc(a.catatan):''}</small></div><span class="tag ${a.untuk}">${NAMA[a.untuk]}</span>${dewasa()?`<button class="ikon" data-acara="${a.id}" aria-label="Ubah">✎</button><button class="ikon" data-hapus="acara" data-id="${a.id}" aria-label="Hapus">✕</button>`:''}</div>`;
 function vKalender(){
@@ -558,7 +570,7 @@ function vKalender(){
   const pilih=isiTanggal(S.ktgl),datang=acaraBoleh().filter(a=>(a.sampai||a.tanggal)>=hariIni()).sort((a,b)=>a.tanggal.localeCompare(b.tanggal));
   return kepala+(dewasa()?'<button class="utama" data-acara="baru" style="width:100%;margin-bottom:12px">＋ Tambah acara</button>':'')
   +`<div class="kisi"><div class="kartu" style="padding:10px"><div class="baris" style="margin-bottom:8px"><button data-geserbulan="-1" aria-label="Bulan sebelumnya">‹</button><h2 style="margin:0">${tgl(awal,{month:'long',year:'numeric'})}</h2><button data-geserbulan="1" aria-label="Bulan berikutnya">›</button></div><div class="kal">${HARI.map(h=>`<b>${h.slice(0,3)}</b>`).join('')}${kotak}</div></div>
-  <div class="tumpuk"><div class="kartu"><h2>${tgl(S.ktgl,{weekday:'long',day:'numeric',month:'long'})}</h2>${pilih.map(x=>x.acara?barisAcara(x.acara):`<div class="item">${bul('🔁')}<div class="isi">${esc(x.judul)}<small>agenda rutin</small></div></div>`).join('')||kosong('Tidak ada acara.')}</div><div class="kartu"><h2>Akan datang</h2>${datang.slice(0,10).map(barisAcara).join('')||kosong('Belum ada rencana.')}</div></div></div>`;
+  <div class="tumpuk"><div class="kartu"><h2>${tgl(S.ktgl,{weekday:'long',day:'numeric',month:'long'})}</h2>${pilih.map(x=>x.acara?barisAcara(x.acara):x.latih?barisKegiatan(x,S.ktgl):`<div class="item">${bul('🔁')}<div class="isi">${esc(x.judul)}<small>agenda rutin</small></div></div>`).join('')||kosong('Tidak ada acara.')}</div><div class="kartu"><h2>Akan datang</h2>${datang.slice(0,10).map(barisAcara).join('')||kosong('Belum ada rencana.')}</div></div></div>`;
 }
 
 /* ---------- Sehat ---------- */
@@ -578,7 +590,146 @@ const SESI={A:['Tubuh bawah',[['Squat','Leg press','Goblet squat (peluk dumbbell
  C:['Seluruh badan',[['Squat','Smith machine squat','Squat barbel di depan dada'],['Push up','Push up','Push up (boleh di dinding atau meja)'],['Deadlift','Deadlift trap bar','Deadlift barbel 15 kg'],['Row','Chest supported row','Bent over row barbel'],['Perut','Cable crunch','Dead bug']]],
  K:['Kardio dan perut',[['Jalan cepat','Treadmill 30 menit','Jalan cepat 30 menit'],['Plank','Plank 3 x 20-30 detik','Plank 3 x 20-30 detik'],['Dead bug','3 x 10 tiap sisi','3 x 10 tiap sisi'],['Kegel','3 x 10, tahan 3-5 detik','3 x 10, tahan 3-5 detik']]]};
 const JADWAL_LATIHAN=['B','K',null,'C','K','A',null];
-const MENU7=[['Senin','Telur rebus 2, roti, pepaya','Nasi 1 centong, ikan bakar, sayur bening','Ayam rebus, tumis kangkung','Yogurt'],['Selasa','Oatmeal, susu, pisang','Nasi, ayam bakar, sayur asem, tahu','Sop ayam, tempe','Apel'],['Rabu','Nasi, telur dadar, timun','Nasi merah, pepes ikan, sayur sop','Gado-gado tanpa kerupuk','Kacang rebus'],['Kamis','Ubi rebus, telur 2','Nasi, daging tumis, capcay','Ikan kuah, sayur bening','Pepaya'],['Jumat','Bubur ayam tanpa kerupuk','Nasi, udang tumis, lalapan, tempe','Soto ayam tanpa santan','Kurma 3'],['Sabtu','Roti, telur ceplok, alpukat','Nasi, ikan goreng, sayur lodeh sedikit santan','Tahu tempe kukus, tumis sayur','Semangka'],['Ahad','Jagung rebus, telur, susu','Sate ayam, lontong kecil, lalapan','Sayur sop, ayam suwir','Jeruk']];
+/* menu sebulan: [nama, kkal, protein, bahan(;), langkah(;)] per 1 porsi */
+const PAGI=[
+['Telur orak-arik sayur dan roti',330,18,'2 butir telur;1 lembar roti gandum;1 genggam bayam;1/2 tomat;1 sdt minyak','Tumis tomat dan bayam sampai layu;Masukkan telur, aduk sampai matang;Sajikan dengan roti panggang'],
+['Oatmeal pisang susu',320,13,'4 sdm oat;200 ml susu;1 pisang;1 sdt biji wijen','Masak oat dengan susu 3-5 menit;Tambahkan irisan pisang;Taburi wijen'],
+['Nasi merah dan telur dadar daun bawang',350,17,'1 centong nasi merah;2 butir telur;1 batang daun bawang;Timun;1 sdt minyak','Kocok telur dengan daun bawang dan sedikit garam;Dadar sampai matang;Sajikan dengan nasi dan timun'],
+['Bubur ayam tanpa santan',340,22,'4 sdm beras;60 g dada ayam;Jahe;Daun seledri;Kaldu secukupnya','Masak beras dengan air banyak sampai lembut;Rebus ayam dengan jahe lalu suwir;Siram kaldu dan taburi seledri'],
+['Ubi kukus dan telur rebus',300,14,'1 ubi sedang;2 butir telur;1 potong pepaya','Kukus ubi 20 menit;Rebus telur 10 menit;Sajikan dengan pepaya'],
+['Roti lapis ayam selada',330,24,'2 lembar roti gandum;60 g dada ayam rebus;Selada dan tomat;1 sdt mayones','Suwir ayam dan campur mayones;Tata selada, tomat, dan ayam di roti;Panggang sebentar'],
+['Lontong sayur labu tanpa santan kental',350,13,'1 lontong kecil;1/2 labu siam;1 butir telur rebus;50 ml santan encer;Bawang dan kunyit','Tumis bumbu halus;Masukkan labu, air, dan santan encer;Sajikan dengan lontong dan telur'],
+['Smoothie yogurt buah dan kacang',310,14,'150 g yogurt tawar;1 pisang;3 buah stroberi atau pepaya;1 sdm kacang tanah sangrai','Blender yogurt dan buah;Tuang ke gelas;Taburi kacang'],
+['Pepes tahu telur',300,19,'2 potong tahu;1 butir telur;Daun kemangi;Bawang merah, bawang putih, cabai;Daun pisang','Hancurkan tahu, campur telur, bumbu, kemangi;Bungkus daun pisang;Kukus 20 menit'],
+['Jagung rebus, telur, dan susu',340,18,'1 jagung manis;1 butir telur;200 ml susu rendah lemak','Rebus jagung 15 menit;Rebus telur;Sajikan dengan susu']];
+const SIANG=[
+['Ikan kembung bakar, sayur bening',480,32,'1 ekor ikan kembung;1 centong nasi;1 ikat bayam;1/2 jagung;Jeruk nipis, kunyit, bawang','Lumuri ikan dengan jeruk nipis dan bumbu;Bakar atau panggang sampai matang;Rebus jagung lalu bayam untuk sayur'],
+['Ayam bakar kecap rendah minyak, lalapan',500,35,'100 g ayam tanpa kulit;1 centong nasi;1 sdm kecap;Selada, timun, kemangi;Sambal secukupnya','Ungkep ayam dengan bawang dan ketumbar;Oles kecap lalu panggang;Sajikan dengan lalapan'],
+['Sayur asem, tempe bacem, ikan nila goreng sedikit minyak',520,30,'1 ikan nila kecil;2 potong tempe;Labu siam, kacang panjang, asam;1 centong nasi','Rebus bumbu asem lalu masukkan sayur;Rebus tempe dengan gula merah sedikit;Goreng nila di teflon'],
+['Tumis daging sapi brokoli',490,33,'80 g daging sapi tanpa lemak;1 mangkuk brokoli;Wortel;Bawang putih;1 sdm saus tiram;1 centong nasi','Iris tipis daging lalu tumis sampai matang;Masukkan wortel dan brokoli;Beri saus tiram dan sedikit air'],
+['Pepes ikan patin dan cah kangkung',470,28,'1 potong ikan patin;Kemangi, tomat, kunyit, bawang;Daun pisang;1 ikat kangkung;1 centong nasi','Balur ikan dengan bumbu dan bungkus;Kukus 30 menit;Tumis kangkung sebentar'],
+['Soto ayam bening',450,32,'100 g dada ayam;Soun sedikit;Kol, tauge, telur 1/2;Serai, kunyit, jahe;1/2 centong nasi','Rebus ayam dengan bumbu tumis;Suwir ayam;Tata sayur lalu siram kuah'],
+['Gado-gado bumbu kacang secukupnya',480,22,'Tahu, tempe, 1 telur rebus;Kacang panjang, tauge, kol;2 sdm bumbu kacang;1 lontong kecil','Rebus sayur sebentar;Panggang tahu dan tempe;Siram bumbu kacang'],
+['Sop ikan tomat kemangi',430,30,'120 g ikan tenggiri atau nila;2 tomat;Kemangi, serai, jahe;1 centong nasi','Didihkan air dengan serai dan jahe;Masukkan ikan sampai matang;Tambahkan tomat dan kemangi'],
+['Ayam woku kemangi',510,34,'100 g ayam;Cabai, kunyit, kemiri, bawang;Daun jeruk, kemangi;Tumis buncis;1 centong nasi','Tumis bumbu halus;Masukkan ayam dan air, masak sampai empuk;Tambahkan kemangi'],
+['Tumis udang tauge tahu',440,31,'100 g udang;1 potong tahu;1 genggam tauge;Bawang putih, daun bawang;1 centong nasi','Tumis bawang lalu udang;Masukkan tahu dan tauge;Masak sebentar agar tetap renyah'],
+['Telur balado dan sayur lodeh santan encer',500,23,'2 butir telur;Cabai, tomat, bawang;Terong, labu, kacang panjang;Santan encer;1 centong nasi','Rebus telur lalu masak dengan balado;Rebus sayur dengan santan encer;Sajikan bersama nasi'],
+['Lele bakar, urap sayur',470,29,'1 ekor lele;Bayam, tauge, kacang panjang;2 sdm kelapa parut berbumbu;1 centong nasi','Bakar lele sampai matang benar;Rebus sayur;Campur dengan kelapa'],
+['Ayam suwir sambal matah, tumis buncis',480,34,'100 g dada ayam;Bawang merah, serai, cabai, jeruk;Buncis dan wortel;1 centong nasi','Rebus ayam lalu suwir;Campur irisan bumbu matah;Tumis buncis wortel'],
+['Semur daging tahu',520,31,'80 g daging sapi;2 potong tahu;Kentang kecil;Kecap, pala, bawang;Sayur rebus;1/2 centong nasi','Tumis bumbu;Masak daging sampai empuk;Masukkan tahu dan kentang'],
+['Nasi goreng merah sayur telur',460,20,'1 centong nasi merah;2 butir telur;Sawi, wortel, kol;Bawang;2 sdt minyak','Tumis bawang dan orak-arik telur;Masukkan sayur;Tambahkan nasi dan aduk rata']];
+const MALAM=[
+['Sop ayam wortel kentang',380,28,'80 g ayam;Wortel, kentang kecil, seledri;Bawang putih, merica','Rebus ayam;Masukkan sayur dan bumbu;Masak sampai empuk'],
+['Tahu tempe kukus, tumis sawi',340,22,'2 potong tahu;2 potong tempe;1 ikat sawi;Bawang putih;Sambal sedikit','Kukus tahu dan tempe;Tumis sawi dengan bawang;Sajikan hangat'],
+['Ikan kuah kuning',360,30,'120 g ikan;Kunyit, serai, daun jeruk, belimbing wuluh;Kemangi','Tumis bumbu;Tambahkan air lalu ikan;Masak sampai matang'],
+['Capcay ayam',370,27,'70 g ayam;Brokoli, wortel, sawi, kembang kol;Bawang putih;1 sdt maizena','Tumis ayam;Masukkan sayur dan sedikit air;Kentalkan dengan maizena'],
+['Pepes ayam kemangi',350,33,'100 g ayam cincang;Kemangi, tomat, bumbu kuning;Daun pisang','Campur ayam dan bumbu;Bungkus daun pisang;Kukus 30 menit'],
+['Sayur bening oyong dan telur',320,18,'1 oyong;2 butir telur;Soun sedikit;Bawang merah','Rebus bawang;Masukkan oyong dan soun;Kocokkan telur ke kuah'],
+['Udang rebus saus lemon, salad',300,28,'120 g udang;Selada, timun, tomat, jagung;Lemon, sedikit madu','Rebus udang 3 menit;Campur sayur;Siram saus lemon'],
+['Tumis tempe kacang panjang',360,21,'2 potong tempe;Kacang panjang;Cabai, bawang;1 sdt kecap','Iris tempe lalu panggang;Tumis bumbu dan kacang panjang;Campurkan tempe'],
+['Sup tahu jamur',290,18,'2 potong tahu sutra;Jamur tiram;Daun bawang, jahe;Kaldu','Didihkan kaldu dengan jahe;Masukkan jamur lalu tahu;Taburi daun bawang'],
+['Sate ayam panggang tanpa kulit',420,35,'100 g ayam;Tusuk sate;1 sdm bumbu kacang atau kecap;Lalapan;1 lontong kecil','Tusuk ayam;Panggang sambil dibalik;Sajikan dengan lalapan'],
+['Bening bayam dan ikan bakar',370,30,'1 ekor ikan kecil;1 ikat bayam;Jagung;Bawang, temu kunci','Bakar ikan;Rebus jagung;Masukkan bayam terakhir'],
+['Orak-arik tahu wortel',300,19,'2 potong tahu;1 butir telur;Wortel, daun bawang;1 sdt minyak','Hancurkan tahu;Tumis wortel;Masukkan tahu dan telur'],
+['Rawon daging ringan',410,30,'80 g daging;Kluwek, bawang, serai;Tauge pendek;1/2 centong nasi','Tumis bumbu kluwek;Rebus daging sampai empuk;Sajikan dengan tauge'],
+['Plecing kangkung dan ayam rebus',340,30,'100 g ayam;1 ikat kangkung;Sambal tomat;Jeruk limau','Rebus ayam;Rebus kangkung sebentar;Siram sambal'],
+['Sayur labu kuning dan teri',330,17,'1 mangkuk labu kuning;1 sdm teri;Daun melinjo atau bayam;Santan encer sedikit','Rebus labu;Masukkan teri dan santan encer;Tambahkan daun']];
+const CEMILAN=[
+['Pepaya dan yogurt',140,6,'1 potong pepaya;100 g yogurt tawar','Potong pepaya;Siram yogurt'],
+['Apel dan kacang',170,5,'1 apel;1 sdm kacang tanah sangrai','Iris apel;Sajikan dengan kacang'],
+['Kurma dan susu',180,8,'3 butir kurma;200 ml susu rendah lemak','Sajikan bersama'],
+['Kacang hijau tanpa santan',190,9,'3 sdm kacang hijau;Jahe;1 sdt gula merah','Rebus kacang hijau dengan jahe sampai lunak;Beri sedikit gula'],
+['Pisang kukus',110,1,'1 pisang kepok','Kukus 10 menit'],
+['Puding susu buah',150,6,'Agar-agar tawar;Susu;Potongan buah','Masak agar dengan susu;Tuang ke cetakan dan beri buah;Dinginkan'],
+['Edamame rebus',130,11,'1 mangkuk edamame;Garam sedikit','Rebus 5 menit;Tiriskan'],
+['Alpukat tanpa gula',160,2,'1/2 alpukat;Perasan jeruk','Kerok alpukat;Beri jeruk']];
+const menuHari=i=>[PAGI[i%10],SIANG[i%15],MALAM[(i*2+3)%15],CEMILAN[(i*3)%8]];
+/* contoh gerak: figur animasi. urutan titik: kepala, bahu, pinggul, lutut1, kaki1, lutut2, kaki2, siku, tangan */
+const P=s=>s.split(' ').map(x=>x.split(',').map(Number));
+const GERAK={
+ squat:['100,30 100,48 98,88 100,112 100,138 108,112 108,138 118,60 134,56','92,52 94,68 80,104 108,108 100,138 116,108 108,138 114,78 130,74'],
+ hinge:['100,30 100,48 98,88 100,112 100,138 108,112 108,138 102,68 104,90','138,66 124,72 84,86 96,112 100,138 104,112 108,138 126,94 128,118'],
+ lunge:['100,30 100,48 100,88 98,112 98,138 106,112 106,138 102,68 104,90','100,46 100,64 100,104 126,108 126,138 82,128 56,134 102,84 104,106'],
+ bridge:['34,126 50,128 96,132 122,104 140,136 128,108 146,136 66,134 90,136','34,126 50,128 94,102 124,100 140,136 130,104 146,136 66,134 90,136'],
+ calf:['100,30 100,48 100,88 100,112 100,138 108,112 108,138 102,68 104,90','100,18 100,36 100,76 100,102 102,132 108,102 110,132 102,56 104,78'],
+ press:['40,122 56,126 104,130 128,104 140,136 134,108 148,136 56,142 62,112','40,122 56,126 104,130 128,104 140,136 134,108 148,136 58,100 60,72'],
+ row:['136,62 122,68 82,86 96,112 98,138 104,112 108,138 122,94 122,120','136,62 122,68 82,86 96,112 98,138 104,112 108,138 98,62 108,90'],
+ bahu:['100,30 100,48 100,88 100,112 100,138 108,112 108,138 118,60 112,40','100,30 100,48 100,88 100,112 100,138 108,112 108,138 108,28 108,6'],
+ pulldown:['90,40 90,58 90,98 120,100 120,136 126,102 126,136 100,34 108,12','90,40 90,58 90,98 120,100 120,136 126,102 126,136 112,74 102,52'],
+ pushup:['40,86 56,92 100,106 126,118 152,132 128,122 154,136 56,114 56,136','40,112 56,118 100,122 126,128 152,134 128,132 154,138 76,122 56,136'],
+ curl:['100,30 100,48 100,88 100,112 100,138 108,112 108,138 102,70 106,92','100,30 100,48 100,88 100,112 100,138 108,112 108,138 102,70 120,52'],
+ plank:['40,100 56,106 100,114 126,122 152,132 128,126 154,136 58,134 82,136','40,98 56,104 100,110 126,120 152,132 128,124 154,136 58,134 82,136'],
+ deadbug:['40,122 56,126 104,128 104,96 134,96 112,98 142,98 56,104 56,80','40,122 56,126 104,128 104,96 134,96 136,118 170,116 34,112 14,102'],
+ walk:['100,30 100,48 100,88 116,110 126,136 90,112 74,134 86,64 78,84','100,30 100,48 100,88 90,112 74,134 116,110 126,136 116,64 126,82'],
+ kegel:['100,46 100,64 100,104 70,122 110,132 130,122 90,132 82,90 76,116','100,42 100,60 100,104 70,122 110,132 130,122 90,132 82,88 76,116']};
+function figur(k,beban){
+  const g=GERAK[k];if(!g)return '';const [a,b]=g.map(P);
+  const nilai=f=>[f(a),f(b),f(a)].join(';'),anim=(at,f)=>`<animate attributeName="${at}" values="${nilai(f)}" dur="2.6s" repeatCount="indefinite"/>`;
+  const garis=ix=>{const f=p=>ix.map(i=>p[i].join(',')).join(' ');return `<polyline points="${f(a)}">${anim('points',f)}</polyline>`};
+  const bulat=(i,r,c)=>`<circle cx="${a[i][0]}" cy="${a[i][1]}" r="${r}" class="${c}">${anim('cx',p=>p[i][0])}${anim('cy',p=>p[i][1])}</circle>`;
+  return `<svg class="figur" viewBox="0 0 190 150" role="img" aria-label="Contoh gerak"><path d="M5 141H185" class="lantai"/>${garis([1,2])}${garis([2,3,4])}${garis([2,5,6])}${garis([1,7,8])}${bulat(0,11,'kpl')}${beban?bulat(8,6,'bbn'):''}</svg>`;
+}
+/* [gambar, pakai beban, petunjuk] */
+const CARA={'Squat':['squat',1,'Kaki selebar bahu, dorong pinggul ke belakang, lutut searah jari kaki, dada tegak.'],
+'Romanian deadlift':['hinge',1,'Punggung lurus, lutut sedikit ditekuk, pinggul ke belakang sampai paha belakang terasa tertarik.'],
+'Lunge mundur':['lunge',1,'Langkah mundur, turun sampai kedua lutut sekitar 90 derajat, dorong dengan kaki depan.'],
+'Angkat pinggul':['bridge',0,'Telentang, lutut ditekuk, angkat pinggul dan kencangkan bokong 1 detik.'],
+'Betis':['calf',0,'Jinjit setinggi mungkin, tahan sebentar, turunkan pelan.'],
+'Dorong dada':['press',1,'Telentang, dorong beban lurus ke atas, turunkan sampai siku menyentuh lantai.'],
+'Tarik punggung':['pulldown',1,'Tarik siku ke arah pinggang, dada dibusungkan, bahu jangan naik.'],
+'Dorong bahu':['bahu',1,'Perut kencang, dorong lurus ke atas tanpa melengkungkan pinggang.'],
+'Row':['row',1,'Badan condong, punggung lurus, tarik beban ke arah perut.'],
+'Lengan':['curl',1,'Siku menempel di samping badan, angkat dan turunkan pelan.'],
+'Push up':['pushup',0,'Badan lurus dari kepala sampai tumit. Mulai dari dinding atau meja bila berat.'],
+'Deadlift':['hinge',1,'Beban dekat dengan kaki, punggung lurus, berdiri dengan mendorong pinggul.'],
+'Perut':['deadbug',0,'Pinggang menempel lantai, gerakkan tangan dan kaki berlawanan pelan-pelan.'],
+'Jalan cepat':['walk',0,'30 menit, langkah mantap, masih bisa berbicara.'],
+'Plank':['plank',0,'Tumpu siku, badan lurus, tetap bernapas.'],
+'Dead bug':['deadbug',0,'Pinggang menempel lantai, gerakkan tangan dan kaki berlawanan.'],
+'Kegel':['kegel',0,'Kencangkan otot dasar panggul seperti menahan kencing, tahan 3-5 detik, lalu lemaskan.']};
+
+const KODE_L={'':'Istirahat',A:'Tubuh bawah',B:'Tubuh atas',C:'Seluruh badan',K:'Kardio dan perut'};
+const aturLatih=peran=>{const p=profil(peran)||{};return {hari:String(p.hari_latih??'B,K,,C,K,A,').split(','),jam:p.jam_latih||'',ingat:!!p.ingat_latih,tempat:p.tempat||'rumah',mulai:p.menu_mulai||null}};
+const sesiHari=(peran,t)=>KODE_L[aturLatih(peran).hari[noHari(t)-1]||'']!=='Istirahat'?KODE_L[aturLatih(peran).hari[noHari(t)-1]]:null;
+const sudahLatih=(peran,t)=>D.latihan_log.some(l=>l.peran===peran&&l.tanggal===t);
+/* gabungan acara kalender + latihan untuk satu tanggal, dipakai Beranda, Jadwal, dan Kalender */
+function kegiatanHari(t,untuk){
+  const ac=acaraBoleh().filter(a=>a.tanggal<=t&&(a.sampai||a.tanggal)>=t&&(untuk==='semua'||a.untuk===untuk||a.untuk==='semua')).map(a=>({acara:a,judul:a.judul,jam:a.jam}));
+  const lt=dewasa()&&D.sehat_profil.length?['istri','suami'].filter(p=>(untuk==='semua'||p===untuk)&&profil(p)&&sesiHari(p,t)).map(p=>({latih:p,judul:'Latihan: '+sesiHari(p,t),jam:aturLatih(p).jam})):[];
+  return [...ac,...lt].sort((a,b)=>(a.jam||'99').localeCompare(b.jam||'99'));
+}
+const barisKegiatan=(x,t)=>{
+  if(x.acara)return `<div class="item">${bul(JENIS[x.acara.jenis]||'📌')}<div class="isi">${esc(x.judul)}<small>${x.jam?esc(x.jam)+' · ':''}dari Kalender</small></div><span class="tag ${x.acara.untuk}">${NAMA[x.acara.untuk]}</span></div>`;
+  const ok=sudahLatih(x.latih,t),saya=x.latih===SAYA.peran;
+  return `<div class="item">${saya?`<input type="checkbox" data-latihan="${esc(x.judul.slice(9))}" data-tgl="${t}" ${ok?'checked':''} aria-label="${esc(x.judul)} selesai">`:bul('🏋️')}<button class="isi" data-latihbuka="${x.latih}" data-tgl="${t}" style="text-align:left;border:0;background:none;padding:0">${esc(x.judul)}<small>${x.jam?esc(x.jam)+' · ':''}lihat contoh gerakan ›</small></button><span class="tag ${x.latih}">${NAMA[x.latih]}${ok?' ✓':''}</span></div>`;
+};
+const kartuKegiatan=(t,untuk,judul)=>{const k=kegiatanHari(t,untuk);return k.length?`<div class="kartu"><h2>${judul}</h2>${k.map(x=>barisKegiatan(x,t)).join('')}</div>`:''};
+function porsiKali(peran,menu){const g=hitungGizi(profil(peran),peran);if(!g?.target)return null;return Math.round(Math.min(1.6,Math.max(.8,g.target/menu.reduce((a,m)=>a+m[1],0)))*10)/10}
+const WAKTU=['Sarapan','Makan siang','Makan malam','Camilan'];
+function tabMenu(o){
+  const mulai=aturLatih(SAYA.peran).mulai||hariIni().slice(0,8)+'01',ke=((selisih(mulai,hariIni())%30)+30)%30;
+  S.hmenu??=ke+1;const n=+S.hmenu,menu=menuHari(n-1),k=porsiKali(o,menu),tot=menu.reduce((a,m)=>a+m[1],0),pr=menu.reduce((a,m)=>a+m[2],0);
+  const awal=Math.floor((n-1)/7)*7,belanja=new Map;
+  for(let i=awal;i<Math.min(30,awal+7);i++)for(const m of menuHari(i))for(const b of m[3].split(';'))belanja.set(b,(belanja.get(b)||0)+1);
+  return `<div class="angka30">${HARI30.map(i=>`<button data-hmenu="${i}" class="${i===n?'aktif':''} ${i===ke+1?'ada':''}">${i}</button>`).join('')}</div>
+  <div class="kartu"><h2>Hari ke-${n}${n===ke+1?' · hari ini':''}</h2><p>Sekitar <b>${tot} kkal</b>, protein ${pr} g per porsi.${k?` Untuk ${NAMA[o].toLowerCase()}: ambil <b>${k.toLocaleString('id-ID')} porsi</b> agar mendekati target.`:' Isi data tubuh di Pengaturan agar porsinya disesuaikan.'}</p></div>
+  <div class="kisi">${menu.map((m,i)=>`<div class="kartu"><div class="redup">${WAKTU[i]}</div><h2 style="margin:2px 0">${m[0]}</h2><div class="redup">±${m[1]} kkal · protein ${m[2]} g</div><details><summary>Resep (1 porsi)</summary><b>Bahan</b><ul class="langkah">${m[3].split(';').map(x=>`<li>${x}</li>`).join('')}</ul><b>Cara membuat</b><ol class="langkah">${m[4].split(';').map(x=>`<li>${x}</li>`).join('')}</ol></details><div class="baris" style="margin-top:8px;flex-wrap:wrap"><button data-simpanmenu="${n},${i}">📒 Simpan ke Resep</button><button class="utama" data-makanmenu="${n},${i}">🍽️ Sudah saya makan</button></div></div>`).join('')}</div>
+  <details class="kartu" style="margin-top:12px"><summary>Daftar belanja hari ${awal+1}–${Math.min(30,awal+7)}</summary><p class="redup">Kalikan untuk berdua. Angka di kanan = berapa kali bahan dipakai.</p>${[...belanja].sort((a,b)=>a[0].localeCompare(b[0])).map(([b,j])=>`<label class="item cek"><input type="checkbox"><span class="isi">${b}</span><span class="redup">${j}×</span></label>`).join('')}</details>`;
+}
+function formLatih(){
+  if(S.belum3&&!DEMO)return '<div class="kartu ingat">Jalankan file <b>6_latihan_menu.sql</b> di Supabase untuk mengaktifkan pengaturan latihan.</div>';
+  const a=aturLatih(SAYA.peran);
+  return `<form id="fLatih" class="kartu form"><h2 class="penuh">Jadwal latihan saya</h2>${HARI.map((h,i)=>`<label>${h}<select name="h${i}">${Object.entries(KODE_L).map(([v,l])=>`<option value="${v}" ${(a.hari[i]||'')===v?'selected':''}>${l}</option>`).join('')}</select></label>`).join('')}<label>Jam latihan<input type="time" name="jam" value="${a.jam}"></label><label class="penuh">Tempat biasa<select name="tempat"><option value="rumah" ${a.tempat==='rumah'?'selected':''}>Di rumah</option><option value="gym" ${a.tempat==='gym'?'selected':''}>Di gym</option></select></label><label class="penuh cek"><input type="checkbox" name="ingat" ${a.ingat?'checked':''}>Ingatkan latihan di grup WhatsApp pada jam di atas</label><label class="penuh">Menu 30 hari dimulai tanggal<input type="date" name="mulai" value="${a.mulai||hariIni().slice(0,8)+'01'}"></label><button class="utama penuh">Simpan jadwal latihan</button></form>`;
+}
+function formSehat(){
+  const q=profil(SAYA.peran),n=(l,k,ph)=>`<label>${l}<input name="${k}" inputmode="decimal" value="${q?.[k]??''}" placeholder="${ph}" required></label>`;
+  return `<form id="fSehat" class="kartu form"><h2 class="penuh">Data tubuh saya</h2>${n('Tinggi (cm)','tinggi','mis. 160')}${n('Berat (kg)','berat','mis. 60')}${n('Usia (tahun)','usia','mis. 30')}<label>Aktivitas<select name="aktivitas">${AKTIF.map(([v,l])=>`<option value="${v}" ${+(q?.aktivitas??1.375)===v?'selected':''}>${l}</option>`).join('')}</select></label>${SAYA.peran==='istri'?`<label class="penuh cek"><input type="checkbox" name="hamil" ${q?.hamil?'checked':''}>Saya sedang hamil</label>`:''}<button class="utama penuh">Simpan data tubuh</button><p class="penuh redup">Terlihat oleh suami dan istri saja.</p></form>`;
+}
+function formVitamin(){
+  const v=D.vitamin.filter(x=>x.peran===SAYA.peran).sort((a,b)=>a.jam.localeCompare(b.jam));
+  return `<form id="fVitamin" class="kartu form"><h2 class="penuh">Pengingat vitamin saya</h2><div class="penuh">${v.map(x=>`<div class="item"><input type="checkbox" data-vit="${x.id}" ${x.aktif?'checked':''} aria-label="Aktifkan ${esc(x.nama)}"><div class="isi">${esc(x.nama)}<small>pukul ${x.jam} · ${x.terakhir?'terakhir dikirim '+tgl(x.terakhir,{day:'numeric',month:'short'}):'belum pernah dikirim'}</small></div><button type="button" class="ikon" data-hapus="vitamin" data-id="${x.id}" aria-label="Hapus">✕</button></div>`).join('')||kosong('Belum ada pengingat.')}</div><label>Nama vitamin<input name="nama" required maxlength="60" ${SAYA.peran==='istri'&&!v.length?'value="Asam folat 400 mcg"':''}></label><label>Jam<input type="time" name="jam" required></label><button class="utama penuh">Tambah pengingat</button></form>`;
+}
+const pengaturanSehat=()=>formSehat()+formLatih()+formVitamin();
 function vSehat(){
   const kepala=pantai('<div><h1>Sehat</h1><div class="redup">Olahraga, gizi, dan vitamin berdua</div></div>',true);
   if(!dewasa())return kepala;
@@ -590,41 +741,39 @@ function vSehat(){
   if(S.sehat==='ringkas'){
     const berat=D.berat_log.filter(x=>x.peran===o).sort((a,b)=>b.tanggal.localeCompare(a.tanggal));
     const sepekan=D.latihan_log.filter(x=>x.peran===o&&x.tanggal>geser(hari,-7)).length;
-    isi=`<div class="kisi"><div class="kartu"><h2>Target harian</h2>${g?`<div class="statistik">${angka('IMT',f(g.imt),g.kategori+' (ukuran Asia)')}${g.target?angka('Kalori',g.target,'kkal per hari'):''}${angka('Protein',g.protein+' g')}${g.target?angka('Karbohidrat',g.karbo+' g')+angka('Lemak',g.lemak+' g'):''}${angka('Air',f(g.air)+' L')}</div>${g.hamil?'<p class="merah">Sedang hamil: jangan diet penurunan berat. Kebutuhan makan dan olahraga ditentukan bersama dokter atau bidan.</p>':g.awal?`<p>Target pertama: turun 5-10%, yaitu sekitar <b>${f(g.awal[0])}–${f(g.awal[1])} kg</b>, pelan-pelan (kira-kira 0,25–0,5 kg per pekan).</p>`:'<p>Fokus: menjaga berat dan menambah kekuatan.</p>'}<p class="redup">Perkiraan dengan rumus Mifflin-St Jeor. Bukan pengganti saran dokter atau ahli gizi.</p>`:kosong(sendiri?'Isi tinggi, berat, dan usia di tab Profil.':'Profil belum diisi.')}</div>
+    isi=`<div class="kisi"><div class="kartu"><h2>Target harian</h2>${g?`<div class="statistik">${angka('IMT',f(g.imt),g.kategori+' (ukuran Asia)')}${g.target?angka('Kalori',g.target,'kkal per hari'):''}${angka('Protein',g.protein+' g')}${g.target?angka('Karbohidrat',g.karbo+' g')+angka('Lemak',g.lemak+' g'):''}${angka('Air',f(g.air)+' L')}</div>${g.hamil?'<p class="merah">Sedang hamil: jangan diet penurunan berat. Kebutuhan makan dan olahraga ditentukan bersama dokter atau bidan.</p>':g.awal?`<p>Target pertama: turun 5-10%, yaitu sekitar <b>${f(g.awal[0])}–${f(g.awal[1])} kg</b>, pelan-pelan (kira-kira 0,25–0,5 kg per pekan).</p>`:'<p>Fokus: menjaga berat dan menambah kekuatan.</p>'}<p class="redup">Perkiraan dengan rumus Mifflin-St Jeor. Bukan pengganti saran dokter atau ahli gizi.</p>`:kosong(sendiri?'Isi tinggi, berat, dan usia di tab Pengaturan.':'Profil belum diisi.')}</div>
     <div class="tumpuk"><div class="kartu"><h2>Hari ini</h2>${meter('Kalori dimakan',total,g?.target||0).replace(/Rp/g,'').replace('🐠','🍽️')}<p>Protein ${prot} g · latihan 7 hari terakhir: <b>${sepekan}</b> kali</p></div>
     <div class="kartu"><h2>Berat badan</h2>${sendiri?`<form id="fBerat" class="baris"><input name="berat" inputmode="decimal" placeholder="mis. 60,5" aria-label="Berat hari ini" required><button class="utama">Catat</button></form>`:''}${berat.slice(0,8).map((x,i)=>{const s=berat[i+1]?x.berat-berat[i+1].berat:0;return `<div class="item"><div class="isi">${tgl(x.tanggal,{day:'numeric',month:'short'})}</div><span class="redup">${s?(s>0?'▲ ':'▼ ')+f(Math.abs(s)):''}</span><span class="angka">${f(+x.berat)} kg</span></div>`}).join('')||kosong('Belum ada catatan.')}</div></div></div>`;
   }
   if(S.sehat==='makan'){
     isi=`<div class="kisi"><div class="tumpuk"><div class="kartu"><h2>Makanan hari ini</h2>${sendiri?`<form id="fMakan" class="baris"><input name="teks" placeholder="nasi 1, telur rebus 2" aria-label="Makanan" required><button class="utama">Catat</button></form><p class="redup">Di grup WhatsApp awali dengan <code>kal</code>, mis. <code>kal nasi 1, ayam goreng</code></p>`:''}${log.map(x=>`<div class="item"><div class="isi">${esc(x.nama)}<small>${+x.jumlah!==1?f(+x.jumlah)+' porsi':'1 porsi'}</small></div><span class="angka">${x.kalori} kkal</span>${sendiri?`<button class="ikon" data-hapus="makan_log" data-id="${x.id}" aria-label="Hapus">✕</button>`:''}</div>`).join('')||kosong('Belum ada.')}<p><b>Total ${total} kkal</b>${g?.target?` dari ${g.target}`:''}</p></div>
     <details class="kartu"><summary>Daftar makanan dan kalorinya (${D.makanan.length})</summary><form id="fMakanan" class="form"><input class="penuh" name="nama" placeholder="Nama makanan baru" required><input name="porsi" placeholder="Porsi, mis. 1 mangkuk"><input name="kalori" type="number" min="0" max="3000" placeholder="kkal" required><button class="penuh">Tambah</button></form>${[...D.makanan].sort((a,b)=>a.nama.localeCompare(b.nama)).map(m=>`<div class="item"><div class="isi">${esc(m.nama)}<small>${esc(m.porsi)}</small></div><span class="angka">±${m.kalori}</span></div>`).join('')}</details></div>
-    <div class="kartu"><h2>Contoh menu sepekan</h2><p class="redup">Isi piring: ½ sayur dan buah, ¼ lauk berprotein, ¼ nasi atau sumber karbohidrat. Sesuaikan porsi dengan target kalori.</p>${MENU7.map((m,i)=>`<div class="item"><div class="isi"><b>${m[0]}${i+1===noHari(hari)?' · hari ini':''}</b><small>Pagi: ${m[1]}</small><small>Siang: ${m[2]}</small><small>Malam: ${m[3]}</small><small>Camilan: ${m[4]}</small></div></div>`).join('')}</div></div>`;
+    <div class="kartu"><h2>Ide makan hari ini</h2><p class="redup">Isi piring: ½ sayur dan buah, ¼ lauk berprotein, ¼ sumber karbohidrat.</p><button data-pil="sehat" data-v="menu">Buka menu 30 hari dan resep ›</button></div></div>`;
   }
+  if(S.sehat==='menu')isi=tabMenu(o);
   if(S.sehat==='latihan'){
-    S.latih??=noHari(hari);const i=+S.latih-1,kode=JADWAL_LATIHAN[i],tglL=geser(hari,i+1-noHari(hari)),x=kode&&SESI[kode],col=S.tempat==='gym'?1:2;
-    const sudahL=x&&D.latihan_log.some(l=>l.peran===o&&l.tanggal===tglL&&l.sesi===x[0]);
-    isi=pil('tempat',[['rumah','Di rumah'],['gym','Di gym']],S.tempat)+`<div class="minggu">${HARI.map((h,j)=>`<button data-pil="latih" data-v="${j+1}" class="${j===i?'aktif':''}"><small>${h.slice(0,3)}</small><b>${JADWAL_LATIHAN[j]?JADWAL_LATIHAN[j]==='K'?'🚶':'🏋️':'😌'}</b></button>`).join('')}</div>
-    <div class="kisi"><div class="kartu"><h2>${HARI[i]}: ${x?x[0]:'Istirahat'}</h2>${x?`<p class="redup">${kode==='K'?'Kardio santai-sedang: masih bisa bicara saat melakukannya.':'Pemanasan 5-10 menit. Pekan 1-2: 2 set. Selanjutnya 3 set, 10-12 ulangan, istirahat 60-90 detik.'}</p>${x[1].map(l=>`<div class="item"><div class="isi">${esc(l[col])}<small>${esc(l[0])}</small></div></div>`).join('')}${sendiri?`<label class="item cek"><input type="checkbox" data-latihan="${x[0]}" data-tgl="${tglL}" ${sudahL?'checked':''}><span class="isi"><b>Sudah selesai</b></span></label>`:sudahL?'<p class="hijau">✓ Sudah selesai</p>':''}`:'<p>Jalan santai atau peregangan ringan boleh. Tidur 7-9 jam.</p>'}</div>
-    <div class="kartu"><h2>Aturan aman</h2><ul class="langkah"><li>Beban terasa berat tetapi gerakan tetap rapi, sisakan 2-3 ulangan.</li><li>Jika 12 ulangan sudah mudah, tambah beban atau perlambat gerakan.</li><li>Berhenti bila nyeri dada, pusing, atau sesak.</li><li>Jika ada kemungkinan hamil atau punya keluhan kesehatan, tanyakan dokter dulu.</li></ul><p class="redup">Di rumah: barbel 15 kg untuk kaki dan punggung, dumbbell 5 kg untuk satu tangan, 1 kg untuk pemanasan dan bahu.</p></div></div>`;
+    const at=aturLatih(o);S.latih??=noHari(hari);S.tempat??=aturLatih(SAYA.peran).tempat;
+    const i=+S.latih-1,kode=at.hari[i]||'',tglL=geser(hari,i+1-noHari(hari)),x=kode&&SESI[kode],col=S.tempat==='gym'?1:2;
+    const sudahL=x&&sudahLatih(o,tglL);
+    isi=pil('tempat',[['rumah','Di rumah'],['gym','Di gym']],S.tempat)+`<div class="minggu">${HARI.map((h,j)=>`<button data-pil="latih" data-v="${j+1}" class="${j===i?'aktif':''}"><small>${h.slice(0,3)}</small><b>${at.hari[j]?at.hari[j]==='K'?'🚶':'🏋️':'😌'}</b></button>`).join('')}</div>
+    <div class="kartu"><div class="baris"><h2>${HARI[i]}: ${x?x[0]:'Istirahat'}</h2>${sendiri?'<button data-pil="sehat" data-v="atur">⚙️ Atur jadwal</button>':''}</div>${x?`<p class="redup">${kode==='K'?'Kardio santai-sedang: masih bisa bicara saat melakukannya.':'Pemanasan 5-10 menit. Pekan 1-2: 2 set. Selanjutnya 3 set, 10-12 ulangan, istirahat 60-90 detik.'}</p>${x[1].map(l=>{const c=CARA[l[0]]||[];return `<div class="gerak">${figur(l[0]==='Tarik punggung'&&col===2?'row':c[0],c[1])}<div><b>${esc(l[col])}</b><div class="redup">${esc(l[0])}</div><p style="margin:6px 0;font-size:13px">${c[2]||''}</p><a href="https://www.youtube.com/results?search_query=${encodeURIComponent('cara '+l[col].split(',')[0]+' yang benar')}" target="_blank" rel="noopener">▶ Cari video contoh</a></div></div>`}).join('')}${sendiri?`<label class="item cek"><input type="checkbox" data-latihan="${x[0]}" data-tgl="${tglL}" ${sudahL?'checked':''}><span class="isi"><b>Sudah selesai</b></span></label>`:sudahL?'<p class="hijau">✓ Sudah selesai</p>':''}`:'<p>Jalan santai atau peregangan ringan boleh. Tidur 7-9 jam.</p>'}</div>
+    <div class="kartu" style="margin-top:12px"><h2>Aturan aman</h2><ul class="langkah"><li>Sisakan 2-3 ulangan, gerakan tetap rapi.</li><li>Berhenti bila nyeri dada, pusing, atau sesak.</li><li>Jika ada kemungkinan hamil atau punya keluhan kesehatan, tanyakan dokter dulu.</li></ul></div>`;
   }
   if(S.sehat==='vitamin'){
     const v=D.vitamin.filter(x=>x.peran===o).sort((a,b)=>a.jam.localeCompare(b.jam));
-    isi=`<div class="kisi"><div class="kartu"><h2>Pengingat vitamin</h2><p class="redup">Dikirim bot ke grup WhatsApp setiap hari pada jam ini.</p>${v.map(x=>`<div class="item">${bul('💊')}<div class="isi">${esc(x.nama)}<small>pukul ${x.jam}</small></div>${sendiri?`<button class="ikon" data-hapus="vitamin" data-id="${x.id}" aria-label="Hapus">✕</button>`:''}</div>`).join('')||kosong('Belum ada pengingat.')}</div>
-    <div class="tumpuk">${sendiri?`<form id="fVitamin" class="kartu form"><h2 class="penuh">Tambah pengingat</h2><label>Nama vitamin<input name="nama" required maxlength="60" ${o==='istri'&&!v.length?'value="Asam folat 400 mcg"':''}></label><label>Jam<input type="time" name="jam" required></label><button class="utama penuh">Simpan</button></form>`:''}<div class="kartu"><h2>Catatan promil</h2><ul class="langkah"><li>Istri: asam folat 400 mcg per hari, mulai sebelum hamil.</li><li>Vitamin lain (misalnya D atau zat besi) sebaiknya sesuai hasil periksa dokter.</li><li>Suami dan istri: periksa bersama ke dokter kandungan, tidur cukup, tanpa rokok.</li><li>Hindari diet ketat. Turunkan berat secara bertahap.</li></ul></div></div></div>`;
+    isi=`<div class="kisi">${sendiri?formVitamin():`<div class="kartu"><h2>Pengingat vitamin</h2>${v.map(x=>`<div class="item">${bul('💊')}<div class="isi">${esc(x.nama)}<small>pukul ${x.jam}</small></div></div>`).join('')||kosong('Belum ada pengingat.')}</div>`}<div class="kartu"><h2>Catatan promil</h2><ul class="langkah"><li>Istri: asam folat 400 mcg per hari, mulai sebelum hamil.</li><li>Vitamin lain sebaiknya sesuai hasil periksa dokter.</li><li>Suami dan istri: periksa bersama ke dokter kandungan, tidur cukup, tanpa rokok.</li><li>Hindari diet ketat.</li></ul></div></div>`;
   }
-  if(S.sehat==='profil'){
-    const q=profil(SAYA.peran),n=(l,k,ph)=>`<label>${l}<input name="${k}" inputmode="decimal" value="${q?.[k]??''}" placeholder="${ph}" required></label>`;
-    isi=`<form id="fSehat" class="kartu form sempit"><h2 class="penuh">Data saya</h2>${n('Tinggi (cm)','tinggi','mis. 160')}${n('Berat (kg)','berat','mis. 60')}${n('Usia (tahun)','usia','mis. 30')}<label>Aktivitas<select name="aktivitas">${AKTIF.map(([v,l])=>`<option value="${v}" ${+(q?.aktivitas??1.375)===v?'selected':''}>${l}</option>`).join('')}</select></label>${SAYA.peran==='istri'?`<label class="penuh cek"><input type="checkbox" name="hamil" ${q?.hamil?'checked':''}>Saya sedang hamil</label>`:''}<button class="utama penuh">Simpan</button><p class="penuh redup">Terlihat oleh suami dan istri saja.</p></form>`;
-  }
-  return kepala+pil('orang',['istri','suami'].map(x=>[x,NAMA[x]]),o)+pil('sehat',[['ringkas','Ringkasan'],['makan','Makan'],['latihan','Latihan'],['vitamin','Vitamin'],['profil','Profil saya']],S.sehat)+isi;
+  if(S.sehat==='atur')isi=`<div class="tumpuk sempit">${pengaturanSehat()}</div>`;
+  return kepala+pil('orang',['istri','suami'].map(x=>[x,NAMA[x]]),o)+pil('sehat',[['ringkas','Ringkasan'],['menu','Menu 30 hari'],['makan','Makan'],['latihan','Latihan'],['vitamin','Vitamin'],['atur','Pengaturan']],S.sehat)+isi;
 }
 
-const MENU_ATUR=[['profil','👤','Profil saya','Nama, nomor HP, kata sandi, keluar'],['agenda','🗓️','Jadwal & agenda','Tambah, ubah, atau hapus agenda'],['tampilan','🎨','Tampilan','Warna, gelap/terang, ukuran huruf'],['uang','💰','Keuangan','Tanggal awal bulan, pembagian, saldo awal'],['panduan','📖','Panduan pakai','Cara mencatat lewat web dan WhatsApp']];
+const MENU_ATUR=[['profil','👤','Profil saya','Nama, nomor HP, kata sandi, keluar'],['agenda','🗓️','Jadwal & agenda','Tambah, ubah, atau hapus agenda'],['tampilan','🎨','Tampilan','Warna, gelap/terang, ukuran huruf'],['sehat','❤️','Kesehatan','Data tubuh, jadwal latihan, pengingat vitamin'],['uang','💰','Keuangan','Tanggal awal bulan, pembagian, saldo awal'],['panduan','📖','Panduan pakai','Cara mencatat lewat web dan WhatsApp']];
 function vAtur(){
-  const daftar=MENU_ATUR.filter(m=>dewasa()||!['agenda','uang'].includes(m[0]));
+  const daftar=MENU_ATUR.filter(m=>dewasa()||!['agenda','uang','sehat'].includes(m[0]));
   if(!S.atur)return pantai(`<div><h1>Pengaturan</h1><div class="redup">${esc(SAYA.nama)} · ${NAMA[SAYA.peran]}</div></div>`,true)+`<div class="sempit">${daftar.map(([k,e,j,ket])=>`<button class="menu" data-atur="${k}">${bul(e)}<span class="isi"><b>${j}</b><small>${ket}</small></span><span>›</span></button>`).join('')}</div>`;
   if(S.atur==='agenda'&&S.agenda)return vFormAgenda();
   const judul=MENU_ATUR.find(m=>m[0]===S.atur)[2];
-  return `<div class="tumpuk sempit"><div class="judulform"><button data-atur="">‹ Kembali</button><h2>${judul}</h2></div>${({profil:aProfil,agenda:aAgenda,tampilan:aTampilan,uang:aUang,panduan:aPanduan})[S.atur]()}</div>`;
+  return `<div class="tumpuk sempit"><div class="judulform"><button data-atur="">‹ Kembali</button><h2>${judul}</h2></div>${({profil:aProfil,agenda:aAgenda,tampilan:aTampilan,uang:aUang,panduan:aPanduan,sehat:()=>S.belum2&&!DEMO?BELUM2:pengaturanSehat()})[S.atur]()}</div>`;
 }
 function aProfil(){
   const aktif=DEMO||S.profil;
@@ -651,7 +800,7 @@ function aUang(){
 function aPanduan(){
   const langkah=(e,j,isi)=>`<div class="item">${bul(e)}<div class="isi"><b>${j}</b><small>${isi}</small></div></div>`;
   return `<div class="kartu"><h2>Di web ini</h2>${langkah('🏠','Beranda','Ringkasan saldo, agenda hari ini, dan tombol catat cepat.')}${dewasa()?langkah('💰','Uang','Pilih buku, lalu Catatan untuk menambah atau mengubah transaksi.'):''}${langkah('🗓️','Jadwal','Pilih Tabel pekan, Per hari, atau Daftar. Centang di Per hari jika sudah selesai.')}${dewasa()?langkah('🛠️','Proyek','Daftar barang rencana belanja rumah. Centang jika sudah dibeli.'):''}${langkah('📅','Kalender','Tandai rencana dan acara keluarga, bisa diingatkan di grup.')}${langkah('❤️','Sehat','Target gizi, catatan makan, program latihan, dan pengingat vitamin.')}${langkah('🍲','Resep','Simpan resep masakan, cari berdasarkan nama atau bahan.')}${langkah('🌙','Ramadhan','Ceklis amalan harian, juz tilawah, dan doa.')}${langkah('⚙️','Atur','Profil, agenda, tampilan, dan keuangan.')}</div>
-  <div class="kartu"><h2>Di grup WhatsApp</h2>${dewasa()?`${[['galon 22rb','mencatat pengeluaran'],['sayur 15.000 bayam','pengeluaran dengan catatan'],['masuk 1jt nafkah','mencatat pemasukan'],['pribadi jajan 40rb','masuk buku pribadi'],['saldo','melihat saldo bulan ini'],['batal','menghapus catatan terakhir Anda']].map(([c,k])=>`<div class="item"><div class="isi"><code>${c}</code><small>${k}</small></div></div>`).join('')}`:''}${dewasa()?[['kal nasi 1, telur rebus 2','mencatat makanan dan kalori'],['berat 61,5','mencatat berat badan Anda'],['latihan selesai','menandai sudah berolahraga']].map(([c,k])=>`<div class="item"><div class="isi"><code>${c}</code><small>${k}</small></div></div>`).join(''):''}<div class="item"><div class="isi"><code>agenda</code><small>melihat agenda hari ini</small></div></div></div>
+  <div class="kartu"><h2>Di grup WhatsApp</h2>${dewasa()?`${[['galon 22rb','mencatat pengeluaran'],['sayur 15.000 bayam','pengeluaran dengan catatan'],['masuk 1jt nafkah','mencatat pemasukan'],['pribadi jajan 40rb','masuk buku pribadi'],['saldo','melihat saldo bulan ini'],['batal','menghapus catatan terakhir Anda']].map(([c,k])=>`<div class="item"><div class="isi"><code>${c}</code><small>${k}</small></div></div>`).join('')}`:''}${dewasa()?[['kal nasi 1, telur rebus 2','mencatat makanan dan kalori'],['berat 61,5','mencatat berat badan Anda'],['latihan selesai','menandai sudah berolahraga'],['pengingat','melihat daftar pengingat yang aktif']].map(([c,k])=>`<div class="item"><div class="isi"><code>${c}</code><small>${k}</small></div></div>`).join(''):''}<div class="item"><div class="isi"><code>agenda</code><small>melihat agenda hari ini</small></div></div></div>
   ${DEMO?`<div class="kartu"><h2>Coba seperti di grup</h2>${S.chat.map(c=>`<div class="chat ${c.saya?'saya':''}">${esc(c.t)}</div>`).join('')}<form id="fChat" class="baris" style="margin-top:8px"><input name="pesan" placeholder="Tulis pesan…" autocomplete="off" required aria-label="Pesan"><button class="utama">Kirim</button></form></div>`:''}`;
 }
 async function kirimDemo(pesan){
@@ -694,6 +843,16 @@ document.addEventListener('click',async e=>{
   if(x.id==='bukaMenu'){document.body.classList.add('menu');return}
   if(d.tab)document.body.classList.remove('menu');
   if(d.tab){S.tab=d.tab;S.ubah=S.atur=S.agenda=S.jenis=S.resep=S.ubahR=S.acara=null;gambar();scrollTo(0,0)}
+  else if(d.hmenu){S.hmenu=+d.hmenu;gambar()}
+  else if(d.keSehat){Object.assign(S,{tab:'sehat',sehat:d.keSehat,orang:null,hmenu:null});gambar();scrollTo(0,0)}
+  else if(d.latihbuka){Object.assign(S,{tab:'sehat',sehat:'latihan',orang:d.latihbuka,latih:noHari(d.tgl),tempat:aturLatih(d.latihbuka).tempat});gambar();scrollTo(0,0)}
+  else if(d.simpanmenu){const [n,i]=d.simpanmenu.split(',').map(Number),m=menuHari(n-1)[i];
+    if(S.belum&&!DEMO){alert('Menu Resep belum diaktifkan');return}
+    if(D.resep.some(r=>r.nama===m[0])){alert('Sudah ada di Resep');return}
+    if(await tulis('resep','tambah',{nama:m[0],kategori:WAKTU[i],porsi:'1 orang',waktu:'',bahan:m[3].split(';').join('\n'),langkah:m[4].split(';').join('\n'),catatan:'±'+m[1]+' kkal, protein '+m[2]+' g',favorit:false}))alert('Disimpan di menu Resep')}
+  else if(d.makanmenu){const [n,i]=d.makanmenu.split(',').map(Number),m=menuHari(n-1)[i],k=porsiKali(SAYA.peran,menuHari(n-1))||1;
+    if(S.belum2&&!DEMO){alert('Catatan makan belum diaktifkan');return}
+    if(await tulis('makan_log','tambah',{peran:SAYA.peran,tanggal:hariIni(),nama:m[0],jumlah:k,kalori:Math.round(m[1]*k),protein:Math.round(m[2]*k*10)/10}))alert('Tercatat '+Math.round(m[1]*k)+' kkal untuk Anda hari ini')}
   else if(d.acara!==undefined){S.acara=d.acara||null;gambar();scrollTo(0,0)}
   else if(d.ktgl){S.ktgl=d.ktgl;gambar()}
   else if(d.geserbulan){const [y,m]=S.kbulan.split('-').map(Number),n=new Date(Date.UTC(y,m-1+ +d.geserbulan,1)).toISOString().slice(0,7);S.kbulan=n;S.ktgl=n+'-01';gambar()}
@@ -720,6 +879,7 @@ document.addEventListener('change',async e=>{
   else if(d.tampil){TAMPIL[d.tampil]=x.value;simpanTampil();terapkan()}
   else if(x.name==='frekuensi'&&x.form?.id==='fAgenda'){x.form.dataset.f=x.value;if(x.value==='harian')x.form.querySelectorAll('.mgg input').forEach(c=>c.checked=true);return}
   else if(d.cek)await tulis('ceklis',x.checked?'tambah':'hapus',{agenda_id:+d.cek,tanggal:d.tgl});
+  else if(d.vit)await tulis('vitamin','ubah',{id:+d.vit,aktif:x.checked});
   else if(d.latihan)await tulis('latihan_log',x.checked?'tambah':'hapus',{peran:SAYA.peran,tanggal:d.tgl,sesi:d.latihan});
   else if(d.amal)await tulis('amalan_cek',x.checked?'tambah':'hapus',{amalan_id:+d.amal,tanggal:d.tgl});
   else if(d.juz)await tulis('quran','tambah',{peran:SAYA.peran,tanggal:d.juz,juz:Math.min(30,Math.max(0,+x.value||0))});
@@ -770,6 +930,10 @@ document.addEventListener('submit',async e=>{
     const b=D.buku.find(x=>x.id===form.dataset.buku);
     if(!await tulis('buku','ubah',{id:b.id,saldo_awal:Math.round(Number(f.saldo_awal)||0),...(b.pemilik===SAYA.peran?{privat:!!f.privat}:{})}))return;
     alert('Tersimpan')}
+  else if(id==='fLatih'){
+    if(f.ingat&&!f.jam){alert('Isi jam latihan agar bisa diingatkan');return}
+    if(!await tulis('sehat_profil','tambah',{peran:SAYA.peran,hari_latih:[0,1,2,3,4,5,6].map(i=>f['h'+i]).join(','),jam_latih:f.jam,ingat_latih:!!f.ingat,tempat:f.tempat,menu_mulai:f.mulai||null}))return;
+    S.tempat=f.tempat;S.hmenu=null;alert('Jadwal latihan tersimpan')}
   else if(id==='fAcara'){
     if(f.sampai&&f.sampai<f.tanggal){alert('Tanggal "sampai" tidak boleh sebelum tanggal mulai');return}
     const isi={judul:f.judul.trim(),tanggal:f.tanggal,sampai:f.sampai||null,jam:f.jam,jenis:f.jenis,untuk:f.untuk,catatan:f.catatan,ingatkan:!!f.ingatkan,diingatkan:null};
@@ -780,7 +944,7 @@ document.addEventListener('submit',async e=>{
     if(!(q.tinggi>=100&&q.tinggi<=230&&q.berat>=30&&q.berat<=250&&q.usia>=18&&q.usia<=80)){alert('Periksa lagi tinggi, berat, dan usia');return}
     q.target_kal=hitungGizi(q,SAYA.peran).target;
     if(!await tulis('sehat_profil','tambah',q))return;
-    await tulis('berat_log','tambah',{peran:SAYA.peran,tanggal:hariIni(),berat:q.berat});S.sehat='ringkas'}
+    await tulis('berat_log','tambah',{peran:SAYA.peran,tanggal:hariIni(),berat:q.berat});alert('Data tubuh tersimpan')}
   else if(id==='fBerat'){
     const b=Number(f.berat.replace(',','.'));if(!(b>=30&&b<=250)){alert('Berat tidak sesuai');return}
     if(!await tulis('berat_log','tambah',{peran:SAYA.peran,tanggal:hariIni(),berat:b}))return;
