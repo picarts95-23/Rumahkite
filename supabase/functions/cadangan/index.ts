@@ -1,7 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const KUNCI = Deno.env.get("BACKUP_KEY") ?? "";
-const TABEL = ["buku", "kategori", "transaksi", "rutin", "agenda", "ceklis", "proyek", "barang", "resep"];
+const TABEL = ["buku", "kategori", "transaksi", "rutin", "agenda", "ceklis", "proyek", "barang", "resep", "acara"];
 
 async function semua(t: string) {
   const hasil: any[] = [];

@@ -76,7 +76,20 @@ table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid 
 .arab{font-size:24px;line-height:2;text-align:right;direction:rtl}
 .pie{width:180px;height:180px;border-radius:50%;margin:0 auto 14px}.titik{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:8px}
 nav button{font-size:11px;min-width:0}
-</style></head><body><main id="app"></main><nav id="nav"></nav>
+nav{top:0;bottom:0;left:0;right:auto;width:224px;display:block;overflow-y:auto;border-radius:0 22px 22px 0;border:0;border-right:1px solid var(--garis);padding:14px 10px 110px;transform:translateX(-105%);transition:transform .2s;z-index:6}
+body.menu nav{transform:none}nav:empty{display:none}
+nav button{display:flex;gap:12px;align-items:center;width:100%;max-width:none;text-align:left;font-size:15px;padding:11px 12px;border-radius:13px}nav button svg{margin:0;flex:none}
+nav button.aktif{background:var(--lunak)}nav button.aktif svg{background:none;padding:0;width:22px;height:22px}
+nav .judul{font:700 19px ui-serif,Georgia,serif;padding:4px 12px 12px}
+#tirai{display:none;position:fixed;inset:0;background:#0006;z-index:5}body.menu #tirai{display:block}
+.atasbar{position:sticky;top:0;z-index:3;display:flex;gap:10px;align-items:center;background:var(--padat);border:1px solid var(--garis);border-radius:14px;padding:6px 10px;margin-bottom:10px}.atasbar b{font-family:ui-serif,Georgia,serif;font-size:17px}.atasbar button{font-size:20px;line-height:1;padding:7px 12px}
+@media(min-width:900px){nav{transform:none;width:196px}body{padding-left:196px}.atasbar,#tirai,body.menu #tirai{display:none}}
+.kal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.kal>b{text-align:center;font-size:12px;color:var(--redup)}
+.kal button{min-height:58px;padding:4px 2px;border-radius:10px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px}.kal button.aktif{border:2px solid var(--utama)}.kal button.kini{background:var(--utama);color:var(--kartu)}
+.kal small{font-size:9.5px;line-height:1.15;background:var(--lunak);color:var(--tinta);border-radius:5px;padding:1px 3px;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.statistik{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:8px 0}.statistik div{background:var(--lunak);border-radius:14px;padding:10px}.statistik b{display:block;font-size:19px}.statistik small{color:var(--redup)}
+@media(min-width:700px){.pantai.kecil svg.alam{height:150px;margin-top:-66px}}
+</style></head><body><main id="app"></main><nav id="nav" aria-label="Menu"></nav><div id="tirai"></div>
 <script src="config.js"></script>
 
 <script type="module">
@@ -162,6 +175,30 @@ function rentang(p,mulai){
     :[iso(new Date(Date.UTC(y,m-1,1))),iso(new Date(Date.UTC(y,m,0)))];
 }
 
+// ---------- catatan makan: "kal nasi putih 2, telur rebus, soto 350 kal" ----------
+function bacaMakan(teks,daftar){
+  const ok=[],tidak=[];
+  for(let s of String(teks).replace(/^\s*(kalori|kal)\b\s*:?/i,'').split(/,(?!\d)|\n|\+|\bdan\b/i)){
+    s=s.trim().toLowerCase();if(!s)continue;
+    let kal=0,gram=0,jumlah=0,m;
+    if((m=s.match(/(\d+(?:[.,]\d+)?)\s*(kkal|kalori|kal)\b/))){kal=Math.round(+m[1].replace(',','.'));s=s.replace(m[0],' ')}
+    else if((m=s.match(/(\d+(?:[.,]\d+)?)\s*(gram|gr|g|ml)\b/))){gram=+m[1].replace(',','.');s=s.replace(m[0],' ')}
+    else if((m=s.match(/(^|\s)(1\/2|setengah|\d+(?:[.,]\d+)?)(?=\s|$)/))){
+      const x=/1\/2|setengah/.test(m[2])?0.5:+m[2].replace(',','.');
+      if(x>=30)kal=Math.round(x);else jumlah=x;
+      s=s.replace(m[0],' ')}
+    s=s.replace(/\b(porsi|buah|butir|potong|centong|piring|mangkuk|gelas|sendok)\b/g,' ').replace(/\s+/g,' ').trim();
+    const teksnya=' '+s+' ';let pas=null,skor=0;
+    for(const f of daftar)for(const a of [f.nama,...String(f.alias||'').split(',')]){
+      const x=a.trim().toLowerCase();if(x&&teksnya.includes(' '+x+' ')&&x.length>skor){skor=x.length;pas=f}}
+    if(kal>0&&kal<=5000)ok.push({nama:s||'Makanan',jumlah:1,kalori:kal,protein:pas&&pas.nama.toLowerCase()===s?Number(pas.protein):0});
+    else if(pas){const n=gram&&pas.gram?gram/pas.gram:(jumlah||1);
+      if(n>0&&n<=20)ok.push({nama:pas.nama,jumlah:Math.round(n*100)/100,kalori:Math.round(pas.kalori*n),protein:Math.round(pas.protein*n*10)/10});else tidak.push(s)}
+    else if(s)tidak.push(s);
+  }
+  return {ok,tidak};
+}
+
 const KEL=['Pendapatan','Kebutuhan','Keinginan','Masa Depan'],HARI=['Senin','Selasa','Rabu','Kamis',"Jum'at",'Sabtu','Ahad'];
 const NAMA={suami:'Suami',istri:'Istri',anak:'Anak',semua:'Keluarga'};
 const K=window.KONFIG||{},DEMO=!K.url;let sb=null;
@@ -173,16 +210,19 @@ const tgl=(t,o)=>new Date(t+'T00:00:00Z').toLocaleDateString('id-ID',{timeZone:'
 const geser=(t,n)=>new Date(Date.parse(t+'T00:00:00Z')+n*864e5).toISOString().slice(0,10);
 const TABEL=['pengaturan','buku','kategori','transaksi','rutin','agenda','ceklis','proyek','barang'];
 const TAMBAHAN=['resep','amalan','amalan_cek','quran','doa'];
-const KUNCI_UNIK={ceklis:['agenda_id','tanggal'],amalan_cek:['amalan_id','tanggal'],quran:['peran','tanggal'],doa:['peran','tahun']};
+const SEHAT=['acara','sehat_profil','berat_log','makanan','makan_log','latihan_log','vitamin'];
+const KUNCI_UNIK={ceklis:['agenda_id','tanggal'],amalan_cek:['amalan_id','tanggal'],quran:['peran','tanggal'],doa:['peran','tahun'],sehat_profil:['peran'],berat_log:['peran','tanggal'],latihan_log:['peran','tanggal','sesi']};
 const AMALAN=['Puasa','Shalat 5 waktu','Shalat Dhuha','Shalat Rawatib','Shalat Tarawih','Shalat Tahajjud','Shalat Witir',"Tilawah Al-Qur'an",'Hadir Kajian','Dzikir Pagi','Dzikir Petang','Dzikir dan Berdoa','Sedekah','Bersyukur','Olahraga'];
 function lengkapi(d){
+  for(const t of SEHAT)d[t]??=[];
+  if(!d.makanan.length)d.makanan=[['Nasi putih',100,175,3,'nasi'],['Telur rebus',55,75,6,'telur'],['Ayam goreng',80,230,20,'ayam'],['Tempe goreng',30,90,5,'tempe'],['Sayur bening',200,50,2,'bayam'],['Pisang',100,100,1,'']].map(([nama,gram,kalori,protein,alias],i)=>({id:i+1,nama,porsi:'1 porsi',gram,kalori,protein,alias}));
   d.atur.ramadhan_mulai??='2027-02-08';
   if(!d.amalan){d.amalan=['istri','suami'].flatMap((p,j)=>AMALAN.map((nama,i)=>({id:j*100+i+1,peran:p,nama,urut:i+1})));d.amalan_cek=[];d.quran=[];d.doa=[]}
   d.resep??=[{id:1,nama:'Contoh: Sayur bening bayam',kategori:'Sayur',porsi:'3 orang',waktu:'15 menit',bahan:'1 ikat bayam\n1 buah jagung manis\n3 siung bawang merah\nGaram dan gula secukupnya',langkah:'Didihkan air bersama bawang merah.\nMasukkan jagung, masak sampai empuk.\nMasukkan bayam, beri garam dan gula.',catatan:'',favorit:false}];
   return d;
 }
 let D,SAYA={nama:'Ibu',peran:'istri'};
-let S={tab:'beranda',sub:'ringkas',buku:'rumah',per:null,ubah:null,tglJ:hariIni(),untuk:null,frek:'harian',chat:[],rhari:null,resep:null,katR:'Semua',belum:false};
+let S={tab:'beranda',sub:'ringkas',buku:'rumah',per:null,ubah:null,tglJ:hariIni(),untuk:null,frek:'harian',chat:[],rhari:null,resep:null,katR:'Semua',belum:false,kbulan:null,ktgl:null,acara:null,sehat:'ringkas',orang:null,latih:null,tempat:'rumah',belum2:false,menu:''};
 const dewasa=()=>SAYA.peran!=='anak';
 const TAMPIL={warna:'laut',mode:'ikut',huruf:'normal',gambar:'penuh',awal:'beranda',jadwal:'tabel',ringkas:'batang',catatan:'daftar',resep:'kartu',rmd:'harian'};
 try{Object.assign(TAMPIL,JSON.parse(localStorage.getItem('rk-tampilan')))}catch{}
@@ -212,6 +252,7 @@ async function muat(hanya){
   if(hanya){D[hanya]=await ambil(hanya);if(hanya==='pengaturan')D.atur=D.pengaturan[0];return}
   const d={};for(const t of TABEL)d[t]=await ambil(t);d.atur=d.pengaturan[0];
   S.belum=false;for(const t of TAMBAHAN)try{d[t]=await ambil(t)}catch{d[t]=[];S.belum=true}
+  S.belum2=false;for(const t of SEHAT)try{d[t]=await ambil(t)}catch{d[t]=[];S.belum2=true}
   d.atur.ramadhan_mulai??='2027-02-08';D=d;
 }
 async function tulis(tabel,aksi,isi){
@@ -494,6 +535,89 @@ function vProyek(){
   <details style="margin-top:12px"><summary>Tambah barang</summary><form class="form fBarang" data-proyek="${p.id}"><input class="penuh" name="nama" placeholder="Nama barang" required><input name="harga" placeholder="Harga, mis. 25rb" required><input type="number" name="qty" value="1" min="0"><button class="penuh">Tambah</button></form></details></div>`}).join('')}
   <form class="kartu form" id="fProyek"><h2 class="penuh">Proyek baru</h2><input class="penuh" name="nama" placeholder="Nama proyek" required><button class="penuh">Buat</button></form></div>`;
 }
+/* ---------- Kalender ---------- */
+const BELUM2='<div class="kartu ingat">Menu ini belum diaktifkan di database. Jalankan file <b>5_kalender_sehat.sql</b> di SQL Editor Supabase, lalu muat ulang.</div>';
+const JENIS={'Rencana':'📝','Acara keluarga':'👨‍👩‍👦','Penting':'⭐','Liburan':'🏖️','Kesehatan':'🩺'};
+const acaraBoleh=()=>D.acara.filter(a=>dewasa()||['anak','semua'].includes(a.untuk));
+function isiTanggal(t){
+  const ac=acaraBoleh().filter(a=>a.tanggal<=t&&(a.sampai||a.tanggal)>=t).map(a=>({acara:a,judul:a.judul}));
+  const ag=D.agenda.filter(a=>['bulanan','tahunan'].includes(a.frekuensi)&&berlaku(a,t)&&(dewasa()||['anak','semua'].includes(a.untuk))).map(a=>({judul:a.judul}));
+  return [...ac,...ag];
+}
+const barisAcara=a=>`<div class="item">${bul(JENIS[a.jenis]||'📌')}<div class="isi">${esc(a.judul)}<small>${tgl(a.tanggal,{weekday:'short',day:'numeric',month:'short',year:'numeric'})}${a.sampai&&a.sampai!==a.tanggal?' – '+tgl(a.sampai,{day:'numeric',month:'short'}):''}${a.jam?' · '+esc(a.jam):''}${a.catatan?' · '+esc(a.catatan):''}</small></div><span class="tag ${a.untuk}">${NAMA[a.untuk]}</span>${dewasa()?`<button class="ikon" data-acara="${a.id}" aria-label="Ubah">✎</button><button class="ikon" data-hapus="acara" data-id="${a.id}" aria-label="Hapus">✕</button>`:''}</div>`;
+function vKalender(){
+  const kepala=pantai('<div><h1>Kalender</h1><div class="redup">Rencana dan acara keluarga</div></div>',true);
+  if(S.belum2&&!DEMO)return kepala+BELUM2;
+  S.ktgl??=hariIni();S.kbulan??=S.ktgl.slice(0,7);
+  if(S.acara){
+    const a=D.acara.find(x=>x.id==S.acara),op=(v,l,p)=>`<option value="${v}" ${v===p?'selected':''}>${l}</option>`;
+    return `<form id="fAcara" class="kartu form sempit"><div class="penuh judulform"><button type="button" data-acara="">‹ Kembali</button><h2>${a?'Ubah':'Tambah'} acara</h2></div><label class="penuh">Nama acara atau rencana<input name="judul" value="${esc(a?.judul||'')}" required></label><label>Tanggal<input type="date" name="tanggal" value="${a?.tanggal||S.ktgl}" required></label><label>Sampai (boleh kosong)<input type="date" name="sampai" value="${a?.sampai||''}"></label><label>Jam (boleh kosong)<input type="time" name="jam" value="${a?.jam||''}"></label><label>Jenis<select name="jenis">${Object.keys(JENIS).map(j=>op(j,JENIS[j]+' '+j,a?.jenis||'Rencana')).join('')}</select></label><label class="penuh">Untuk<select name="untuk">${['semua','istri','suami'].map(v=>op(v,NAMA[v],a?.untuk||'semua')).join('')}</select></label><label class="penuh">Catatan<input name="catatan" value="${esc(a?.catatan||'')}"></label><label class="penuh cek"><input type="checkbox" name="ingatkan" ${a&&!a.ingatkan?'':'checked'}>Ingatkan di grup WhatsApp (sehari sebelum dan hari-H)</label><button class="utama penuh">Simpan</button></form>`;
+  }
+  const b=S.kbulan,awal=b+'-01',akhir=new Date(Date.UTC(+b.slice(0,4),+b.slice(5),0)).getUTCDate();
+  const kotak=[...Array(noHari(awal)-1).fill('<span></span>'),...[...Array(akhir).keys()].map(i=>{const t=b+'-'+String(i+1).padStart(2,'0'),x=isiTanggal(t);return `<button data-ktgl="${t}" class="${t===hariIni()?'kini':''} ${t===S.ktgl?'aktif':''}" aria-label="${tgl(t,{day:'numeric',month:'long'})}, ${x.length} acara"><b>${i+1}</b>${x.slice(0,2).map(y=>`<small>${esc(y.judul)}</small>`).join('')}${x.length>2?`<small>+${x.length-2}</small>`:''}</button>`})].join('');
+  const pilih=isiTanggal(S.ktgl),datang=acaraBoleh().filter(a=>(a.sampai||a.tanggal)>=hariIni()).sort((a,b)=>a.tanggal.localeCompare(b.tanggal));
+  return kepala+(dewasa()?'<button class="utama" data-acara="baru" style="width:100%;margin-bottom:12px">＋ Tambah acara</button>':'')
+  +`<div class="kisi"><div class="kartu" style="padding:10px"><div class="baris" style="margin-bottom:8px"><button data-geserbulan="-1" aria-label="Bulan sebelumnya">‹</button><h2 style="margin:0">${tgl(awal,{month:'long',year:'numeric'})}</h2><button data-geserbulan="1" aria-label="Bulan berikutnya">›</button></div><div class="kal">${HARI.map(h=>`<b>${h.slice(0,3)}</b>`).join('')}${kotak}</div></div>
+  <div class="tumpuk"><div class="kartu"><h2>${tgl(S.ktgl,{weekday:'long',day:'numeric',month:'long'})}</h2>${pilih.map(x=>x.acara?barisAcara(x.acara):`<div class="item">${bul('🔁')}<div class="isi">${esc(x.judul)}<small>agenda rutin</small></div></div>`).join('')||kosong('Tidak ada acara.')}</div><div class="kartu"><h2>Akan datang</h2>${datang.slice(0,10).map(barisAcara).join('')||kosong('Belum ada rencana.')}</div></div></div>`;
+}
+
+/* ---------- Sehat ---------- */
+const AKTIF=[[1.2,'Jarang bergerak'],[1.375,'Ringan (olahraga 1-3x sepekan)'],[1.55,'Sedang (olahraga 3-5x sepekan)']];
+const profil=p=>D.sehat_profil.find(x=>x.peran===p);
+function hitungGizi(p,peran){
+  if(!p?.tinggi||!p?.berat||!p?.usia)return null;
+  const b=+p.berat,t=+p.tinggi,pria=peran==='suami',imt=b/(t/100)**2;
+  const bmr=10*b+6.25*t-5*p.usia+(pria?5:-161),tdee=bmr*p.aktivitas,hamil=!pria&&p.hamil,turun=!hamil&&imt>=23;
+  const target=hamil?null:Math.round(Math.max(turun?tdee*.85:tdee,bmr,pria?1500:1200)/50)*50;
+  const protein=Math.round(1.4*Math.min(b,25*(t/100)**2)),lemak=target&&Math.round(target*.28/9),karbo=target&&Math.round((target-protein*4-lemak*9)/4);
+  const kategori=imt<18.5?'kurang':imt<23?'normal':imt<25?'berlebih':'obesitas';
+  return {imt,kategori,bmr:Math.round(bmr),tdee:Math.round(tdee),target,protein,lemak,karbo,air:Math.round(b*33/100)/10,turun,hamil,awal:turun?[b*.95,b*.9]:null};
+}
+const SESI={A:['Tubuh bawah',[['Squat','Leg press','Goblet squat (peluk dumbbell 5 kg)'],['Romanian deadlift','Romanian deadlift barbel','Romanian deadlift barbel 15 kg'],['Lunge mundur','Lunge dengan dumbbell','Lunge mundur, pegang kursi bila perlu'],['Angkat pinggul','Hip thrust mesin','Glute bridge, barbel di pinggul'],['Betis','Calf raise mesin','Jinjit satu kaki di anak tangga']]],
+ B:['Tubuh atas',[['Dorong dada','Chest press mesin','Floor press barbel'],['Tarik punggung','Lat pulldown','Row satu tangan, dumbbell 5 kg'],['Dorong bahu','Shoulder press mesin','Press bahu, dumbbell 1-5 kg'],['Row','Seated cable row','Bent over row barbel'],['Lengan','Curl dan triceps pushdown','Curl dan triceps extension dumbbell']]],
+ C:['Seluruh badan',[['Squat','Smith machine squat','Squat barbel di depan dada'],['Push up','Push up','Push up (boleh di dinding atau meja)'],['Deadlift','Deadlift trap bar','Deadlift barbel 15 kg'],['Row','Chest supported row','Bent over row barbel'],['Perut','Cable crunch','Dead bug']]],
+ K:['Kardio dan perut',[['Jalan cepat','Treadmill 30 menit','Jalan cepat 30 menit'],['Plank','Plank 3 x 20-30 detik','Plank 3 x 20-30 detik'],['Dead bug','3 x 10 tiap sisi','3 x 10 tiap sisi'],['Kegel','3 x 10, tahan 3-5 detik','3 x 10, tahan 3-5 detik']]]};
+const JADWAL_LATIHAN=['B','K',null,'C','K','A',null];
+const MENU7=[['Senin','Telur rebus 2, roti, pepaya','Nasi 1 centong, ikan bakar, sayur bening','Ayam rebus, tumis kangkung','Yogurt'],['Selasa','Oatmeal, susu, pisang','Nasi, ayam bakar, sayur asem, tahu','Sop ayam, tempe','Apel'],['Rabu','Nasi, telur dadar, timun','Nasi merah, pepes ikan, sayur sop','Gado-gado tanpa kerupuk','Kacang rebus'],['Kamis','Ubi rebus, telur 2','Nasi, daging tumis, capcay','Ikan kuah, sayur bening','Pepaya'],['Jumat','Bubur ayam tanpa kerupuk','Nasi, udang tumis, lalapan, tempe','Soto ayam tanpa santan','Kurma 3'],['Sabtu','Roti, telur ceplok, alpukat','Nasi, ikan goreng, sayur lodeh sedikit santan','Tahu tempe kukus, tumis sayur','Semangka'],['Ahad','Jagung rebus, telur, susu','Sate ayam, lontong kecil, lalapan','Sayur sop, ayam suwir','Jeruk']];
+function vSehat(){
+  const kepala=pantai('<div><h1>Sehat</h1><div class="redup">Olahraga, gizi, dan vitamin berdua</div></div>',true);
+  if(!dewasa())return kepala;
+  if(S.belum2&&!DEMO)return kepala+BELUM2;
+  S.orang??=SAYA.peran;const o=S.orang,sendiri=o===SAYA.peran,p=profil(o),g=hitungGizi(p,o),hari=hariIni();
+  const log=D.makan_log.filter(x=>x.peran===o&&x.tanggal===hari),total=log.reduce((a,x)=>a+x.kalori,0),prot=Math.round(log.reduce((a,x)=>a+ +x.protein,0));
+  const angka=(j,v,k='')=>`<div><small>${j}</small><b>${v}</b><small>${k}</small></div>`,f=n=>n.toLocaleString('id-ID',{maximumFractionDigits:1});
+  let isi='';
+  if(S.sehat==='ringkas'){
+    const berat=D.berat_log.filter(x=>x.peran===o).sort((a,b)=>b.tanggal.localeCompare(a.tanggal));
+    const sepekan=D.latihan_log.filter(x=>x.peran===o&&x.tanggal>geser(hari,-7)).length;
+    isi=`<div class="kisi"><div class="kartu"><h2>Target harian</h2>${g?`<div class="statistik">${angka('IMT',f(g.imt),g.kategori+' (ukuran Asia)')}${g.target?angka('Kalori',g.target,'kkal per hari'):''}${angka('Protein',g.protein+' g')}${g.target?angka('Karbohidrat',g.karbo+' g')+angka('Lemak',g.lemak+' g'):''}${angka('Air',f(g.air)+' L')}</div>${g.hamil?'<p class="merah">Sedang hamil: jangan diet penurunan berat. Kebutuhan makan dan olahraga ditentukan bersama dokter atau bidan.</p>':g.awal?`<p>Target pertama: turun 5-10%, yaitu sekitar <b>${f(g.awal[0])}–${f(g.awal[1])} kg</b>, pelan-pelan (kira-kira 0,25–0,5 kg per pekan).</p>`:'<p>Fokus: menjaga berat dan menambah kekuatan.</p>'}<p class="redup">Perkiraan dengan rumus Mifflin-St Jeor. Bukan pengganti saran dokter atau ahli gizi.</p>`:kosong(sendiri?'Isi tinggi, berat, dan usia di tab Profil.':'Profil belum diisi.')}</div>
+    <div class="tumpuk"><div class="kartu"><h2>Hari ini</h2>${meter('Kalori dimakan',total,g?.target||0).replace(/Rp/g,'').replace('🐠','🍽️')}<p>Protein ${prot} g · latihan 7 hari terakhir: <b>${sepekan}</b> kali</p></div>
+    <div class="kartu"><h2>Berat badan</h2>${sendiri?`<form id="fBerat" class="baris"><input name="berat" inputmode="decimal" placeholder="mis. 60,5" aria-label="Berat hari ini" required><button class="utama">Catat</button></form>`:''}${berat.slice(0,8).map((x,i)=>{const s=berat[i+1]?x.berat-berat[i+1].berat:0;return `<div class="item"><div class="isi">${tgl(x.tanggal,{day:'numeric',month:'short'})}</div><span class="redup">${s?(s>0?'▲ ':'▼ ')+f(Math.abs(s)):''}</span><span class="angka">${f(+x.berat)} kg</span></div>`}).join('')||kosong('Belum ada catatan.')}</div></div></div>`;
+  }
+  if(S.sehat==='makan'){
+    isi=`<div class="kisi"><div class="tumpuk"><div class="kartu"><h2>Makanan hari ini</h2>${sendiri?`<form id="fMakan" class="baris"><input name="teks" placeholder="nasi 1, telur rebus 2" aria-label="Makanan" required><button class="utama">Catat</button></form><p class="redup">Di grup WhatsApp awali dengan <code>kal</code>, mis. <code>kal nasi 1, ayam goreng</code></p>`:''}${log.map(x=>`<div class="item"><div class="isi">${esc(x.nama)}<small>${+x.jumlah!==1?f(+x.jumlah)+' porsi':'1 porsi'}</small></div><span class="angka">${x.kalori} kkal</span>${sendiri?`<button class="ikon" data-hapus="makan_log" data-id="${x.id}" aria-label="Hapus">✕</button>`:''}</div>`).join('')||kosong('Belum ada.')}<p><b>Total ${total} kkal</b>${g?.target?` dari ${g.target}`:''}</p></div>
+    <details class="kartu"><summary>Daftar makanan dan kalorinya (${D.makanan.length})</summary><form id="fMakanan" class="form"><input class="penuh" name="nama" placeholder="Nama makanan baru" required><input name="porsi" placeholder="Porsi, mis. 1 mangkuk"><input name="kalori" type="number" min="0" max="3000" placeholder="kkal" required><button class="penuh">Tambah</button></form>${[...D.makanan].sort((a,b)=>a.nama.localeCompare(b.nama)).map(m=>`<div class="item"><div class="isi">${esc(m.nama)}<small>${esc(m.porsi)}</small></div><span class="angka">±${m.kalori}</span></div>`).join('')}</details></div>
+    <div class="kartu"><h2>Contoh menu sepekan</h2><p class="redup">Isi piring: ½ sayur dan buah, ¼ lauk berprotein, ¼ nasi atau sumber karbohidrat. Sesuaikan porsi dengan target kalori.</p>${MENU7.map((m,i)=>`<div class="item"><div class="isi"><b>${m[0]}${i+1===noHari(hari)?' · hari ini':''}</b><small>Pagi: ${m[1]}</small><small>Siang: ${m[2]}</small><small>Malam: ${m[3]}</small><small>Camilan: ${m[4]}</small></div></div>`).join('')}</div></div>`;
+  }
+  if(S.sehat==='latihan'){
+    S.latih??=noHari(hari);const i=+S.latih-1,kode=JADWAL_LATIHAN[i],tglL=geser(hari,i+1-noHari(hari)),x=kode&&SESI[kode],col=S.tempat==='gym'?1:2;
+    const sudahL=x&&D.latihan_log.some(l=>l.peran===o&&l.tanggal===tglL&&l.sesi===x[0]);
+    isi=pil('tempat',[['rumah','Di rumah'],['gym','Di gym']],S.tempat)+`<div class="minggu">${HARI.map((h,j)=>`<button data-pil="latih" data-v="${j+1}" class="${j===i?'aktif':''}"><small>${h.slice(0,3)}</small><b>${JADWAL_LATIHAN[j]?JADWAL_LATIHAN[j]==='K'?'🚶':'🏋️':'😌'}</b></button>`).join('')}</div>
+    <div class="kisi"><div class="kartu"><h2>${HARI[i]}: ${x?x[0]:'Istirahat'}</h2>${x?`<p class="redup">${kode==='K'?'Kardio santai-sedang: masih bisa bicara saat melakukannya.':'Pemanasan 5-10 menit. Pekan 1-2: 2 set. Selanjutnya 3 set, 10-12 ulangan, istirahat 60-90 detik.'}</p>${x[1].map(l=>`<div class="item"><div class="isi">${esc(l[col])}<small>${esc(l[0])}</small></div></div>`).join('')}${sendiri?`<label class="item cek"><input type="checkbox" data-latihan="${x[0]}" data-tgl="${tglL}" ${sudahL?'checked':''}><span class="isi"><b>Sudah selesai</b></span></label>`:sudahL?'<p class="hijau">✓ Sudah selesai</p>':''}`:'<p>Jalan santai atau peregangan ringan boleh. Tidur 7-9 jam.</p>'}</div>
+    <div class="kartu"><h2>Aturan aman</h2><ul class="langkah"><li>Beban terasa berat tetapi gerakan tetap rapi, sisakan 2-3 ulangan.</li><li>Jika 12 ulangan sudah mudah, tambah beban atau perlambat gerakan.</li><li>Berhenti bila nyeri dada, pusing, atau sesak.</li><li>Jika ada kemungkinan hamil atau punya keluhan kesehatan, tanyakan dokter dulu.</li></ul><p class="redup">Di rumah: barbel 15 kg untuk kaki dan punggung, dumbbell 5 kg untuk satu tangan, 1 kg untuk pemanasan dan bahu.</p></div></div>`;
+  }
+  if(S.sehat==='vitamin'){
+    const v=D.vitamin.filter(x=>x.peran===o).sort((a,b)=>a.jam.localeCompare(b.jam));
+    isi=`<div class="kisi"><div class="kartu"><h2>Pengingat vitamin</h2><p class="redup">Dikirim bot ke grup WhatsApp setiap hari pada jam ini.</p>${v.map(x=>`<div class="item">${bul('💊')}<div class="isi">${esc(x.nama)}<small>pukul ${x.jam}</small></div>${sendiri?`<button class="ikon" data-hapus="vitamin" data-id="${x.id}" aria-label="Hapus">✕</button>`:''}</div>`).join('')||kosong('Belum ada pengingat.')}</div>
+    <div class="tumpuk">${sendiri?`<form id="fVitamin" class="kartu form"><h2 class="penuh">Tambah pengingat</h2><label>Nama vitamin<input name="nama" required maxlength="60" ${o==='istri'&&!v.length?'value="Asam folat 400 mcg"':''}></label><label>Jam<input type="time" name="jam" required></label><button class="utama penuh">Simpan</button></form>`:''}<div class="kartu"><h2>Catatan promil</h2><ul class="langkah"><li>Istri: asam folat 400 mcg per hari, mulai sebelum hamil.</li><li>Vitamin lain (misalnya D atau zat besi) sebaiknya sesuai hasil periksa dokter.</li><li>Suami dan istri: periksa bersama ke dokter kandungan, tidur cukup, tanpa rokok.</li><li>Hindari diet ketat. Turunkan berat secara bertahap.</li></ul></div></div></div>`;
+  }
+  if(S.sehat==='profil'){
+    const q=profil(SAYA.peran),n=(l,k,ph)=>`<label>${l}<input name="${k}" inputmode="decimal" value="${q?.[k]??''}" placeholder="${ph}" required></label>`;
+    isi=`<form id="fSehat" class="kartu form sempit"><h2 class="penuh">Data saya</h2>${n('Tinggi (cm)','tinggi','mis. 160')}${n('Berat (kg)','berat','mis. 60')}${n('Usia (tahun)','usia','mis. 30')}<label>Aktivitas<select name="aktivitas">${AKTIF.map(([v,l])=>`<option value="${v}" ${+(q?.aktivitas??1.375)===v?'selected':''}>${l}</option>`).join('')}</select></label>${SAYA.peran==='istri'?`<label class="penuh cek"><input type="checkbox" name="hamil" ${q?.hamil?'checked':''}>Saya sedang hamil</label>`:''}<button class="utama penuh">Simpan</button><p class="penuh redup">Terlihat oleh suami dan istri saja.</p></form>`;
+  }
+  return kepala+pil('orang',['istri','suami'].map(x=>[x,NAMA[x]]),o)+pil('sehat',[['ringkas','Ringkasan'],['makan','Makan'],['latihan','Latihan'],['vitamin','Vitamin'],['profil','Profil saya']],S.sehat)+isi;
+}
+
 const MENU_ATUR=[['profil','👤','Profil saya','Nama, nomor HP, kata sandi, keluar'],['agenda','🗓️','Jadwal & agenda','Tambah, ubah, atau hapus agenda'],['tampilan','🎨','Tampilan','Warna, gelap/terang, ukuran huruf'],['uang','💰','Keuangan','Tanggal awal bulan, pembagian, saldo awal'],['panduan','📖','Panduan pakai','Cara mencatat lewat web dan WhatsApp']];
 function vAtur(){
   const daftar=MENU_ATUR.filter(m=>dewasa()||!['agenda','uang'].includes(m[0]));
@@ -526,8 +650,8 @@ function aUang(){
 }
 function aPanduan(){
   const langkah=(e,j,isi)=>`<div class="item">${bul(e)}<div class="isi"><b>${j}</b><small>${isi}</small></div></div>`;
-  return `<div class="kartu"><h2>Di web ini</h2>${langkah('🏠','Beranda','Ringkasan saldo, agenda hari ini, dan tombol catat cepat.')}${dewasa()?langkah('💰','Uang','Pilih buku, lalu Catatan untuk menambah atau mengubah transaksi.'):''}${langkah('🗓️','Jadwal','Pilih Tabel pekan, Per hari, atau Daftar. Centang di Per hari jika sudah selesai.')}${dewasa()?langkah('🛠️','Proyek','Daftar barang rencana belanja rumah. Centang jika sudah dibeli.'):''}${langkah('🍲','Resep','Simpan resep masakan, cari berdasarkan nama atau bahan.')}${langkah('🌙','Ramadhan','Ceklis amalan harian, juz tilawah, dan doa.')}${langkah('⚙️','Atur','Profil, agenda, tampilan, dan keuangan.')}</div>
-  <div class="kartu"><h2>Di grup WhatsApp</h2>${dewasa()?`${[['galon 22rb','mencatat pengeluaran'],['sayur 15.000 bayam','pengeluaran dengan catatan'],['masuk 1jt nafkah','mencatat pemasukan'],['pribadi jajan 40rb','masuk buku pribadi'],['saldo','melihat saldo bulan ini'],['batal','menghapus catatan terakhir Anda']].map(([c,k])=>`<div class="item"><div class="isi"><code>${c}</code><small>${k}</small></div></div>`).join('')}`:''}<div class="item"><div class="isi"><code>agenda</code><small>melihat agenda hari ini</small></div></div></div>
+  return `<div class="kartu"><h2>Di web ini</h2>${langkah('🏠','Beranda','Ringkasan saldo, agenda hari ini, dan tombol catat cepat.')}${dewasa()?langkah('💰','Uang','Pilih buku, lalu Catatan untuk menambah atau mengubah transaksi.'):''}${langkah('🗓️','Jadwal','Pilih Tabel pekan, Per hari, atau Daftar. Centang di Per hari jika sudah selesai.')}${dewasa()?langkah('🛠️','Proyek','Daftar barang rencana belanja rumah. Centang jika sudah dibeli.'):''}${langkah('📅','Kalender','Tandai rencana dan acara keluarga, bisa diingatkan di grup.')}${langkah('❤️','Sehat','Target gizi, catatan makan, program latihan, dan pengingat vitamin.')}${langkah('🍲','Resep','Simpan resep masakan, cari berdasarkan nama atau bahan.')}${langkah('🌙','Ramadhan','Ceklis amalan harian, juz tilawah, dan doa.')}${langkah('⚙️','Atur','Profil, agenda, tampilan, dan keuangan.')}</div>
+  <div class="kartu"><h2>Di grup WhatsApp</h2>${dewasa()?`${[['galon 22rb','mencatat pengeluaran'],['sayur 15.000 bayam','pengeluaran dengan catatan'],['masuk 1jt nafkah','mencatat pemasukan'],['pribadi jajan 40rb','masuk buku pribadi'],['saldo','melihat saldo bulan ini'],['batal','menghapus catatan terakhir Anda']].map(([c,k])=>`<div class="item"><div class="isi"><code>${c}</code><small>${k}</small></div></div>`).join('')}`:''}${dewasa()?[['kal nasi 1, telur rebus 2','mencatat makanan dan kalori'],['berat 61,5','mencatat berat badan Anda'],['latihan selesai','menandai sudah berolahraga']].map(([c,k])=>`<div class="item"><div class="isi"><code>${c}</code><small>${k}</small></div></div>`).join(''):''}<div class="item"><div class="isi"><code>agenda</code><small>melihat agenda hari ini</small></div></div></div>
   ${DEMO?`<div class="kartu"><h2>Coba seperti di grup</h2>${S.chat.map(c=>`<div class="chat ${c.saya?'saya':''}">${esc(c.t)}</div>`).join('')}<form id="fChat" class="baris" style="margin-top:8px"><input name="pesan" placeholder="Tulis pesan…" autocomplete="off" required aria-label="Pesan"><button class="utama">Kirim</button></form></div>`:''}`;
 }
 async function kirimDemo(pesan){
@@ -552,21 +676,27 @@ function unduh(){
   const isi=['tanggal,buku,kelompok,kategori,jumlah,catatan,oleh',...hitung().ini.map(t=>[t.tanggal,t.buku,t.kelompok,t.kategori,t.jumlah,t.catatan,t.oleh].map(sel).join(','))].join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+isi],{type:'text/csv'}));a.download=`uang ${S.buku} ${S.per}.csv`;a.click();
 }
-const IKON={beranda:'M4 11l8-7 8 7v9h-5v-6H9v6H4z',uang:'M3 7h18v12H3zM3 10h18M16 15h2',jadwal:'M4 6h16v15H4zM4 11h16M8 3v5M16 3v5',proyek:'M14 4a5 5 0 00-5 7l-6 6 3 3 6-6a5 5 0 007-6l-3 3-3-3 3-3z',atur:'M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4',resep:'M5 10h14v6a4 4 0 01-4 4H9a4 4 0 01-4-4zM3 10h18M9 4v3M12 3v4M15 4v3',ramadhan:'M19 15A8 8 0 019 5a8 8 0 1010 10z'};
+const IKON={beranda:'M4 11l8-7 8 7v9h-5v-6H9v6H4z',uang:'M3 7h18v12H3zM3 10h18M16 15h2',jadwal:'M4 6h16v15H4zM4 11h16M8 3v5M16 3v5',proyek:'M14 4a5 5 0 00-5 7l-6 6 3 3 6-6a5 5 0 007-6l-3 3-3-3 3-3z',atur:'M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4',kalender:'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2',sehat:'M12 20s-8-5-8-11a4 4 0 018-2 4 4 0 018 2c0 6-8 11-8 11z',resep:'M5 10h14v6a4 4 0 01-4 4H9a4 4 0 01-4-4zM3 10h18M9 4v3M12 3v4M15 4v3',ramadhan:'M19 15A8 8 0 019 5a8 8 0 1010 10z'};
 function gambar(){
-  const menu=[['beranda','Beranda'],...(dewasa()?[['uang','Uang']]:[]),['jadwal','Jadwal'],['resep','Resep'],['ramadhan','Ramadhan'],...(dewasa()?[['proyek','Proyek']]:[]),['atur','Atur']];
+  const menu=[['beranda','Beranda'],...(dewasa()?[['uang','Uang']]:[]),['jadwal','Jadwal'],['kalender','Kalender'],...(dewasa()?[['sehat','Sehat']]:[]),['resep','Resep'],['ramadhan','Ramadhan'],...(dewasa()?[['proyek','Proyek']]:[]),['atur','Atur']];
   if(!menu.some(m=>m[0]===S.tab))S.tab='beranda';
   const akun=DEMO?`<div class="baris" style="justify-content:flex-end;margin-bottom:8px"><span class="redup">Mode coba · lihat sebagai</span><select id="peran" style="width:auto" aria-label="Lihat sebagai">${['istri','suami'].map(p=>`<option value="${p}" ${p===SAYA.peran?'selected':''}>${NAMA[p]}</option>`).join('')}</select></div>`:'';
   const kiri=$('#geserPekan')?.scrollLeft||0;
   const buka=[...document.querySelectorAll('details')].map(d=>d.open);
-  $('#app').innerHTML=akun+({beranda:vBeranda,uang:vUang,jadwal:vJadwal,proyek:vProyek,atur:vAtur,resep:vResep,ramadhan:vRamadhan})[S.tab]();
+  $('#app').innerHTML=`<div class="atasbar"><button id="bukaMenu" aria-label="Buka menu">☰</button><b>${menu.find(m=>m[0]===S.tab)[1]}</b></div>`+akun+({beranda:vBeranda,uang:vUang,jadwal:vJadwal,proyek:vProyek,atur:vAtur,resep:vResep,ramadhan:vRamadhan,kalender:vKalender,sehat:vSehat})[S.tab]();
   document.querySelectorAll('details').forEach((d,i)=>d.open=!!buka[i]);
   if($('#geserPekan'))$('#geserPekan').scrollLeft=kiri;
-  $('#nav').innerHTML=menu.map(([i,n])=>`<button data-tab="${i}" class="${S.tab===i?'aktif':''}"><svg viewBox="0 0 24 24"><path d="${IKON[i]}"/></svg>${n}</button>`).join('');
+  $('#nav').innerHTML='<div class="judul">🌊 Rumah Kita</div>'+menu.map(([i,n])=>`<button data-tab="${i}" class="${S.tab===i?'aktif':''}"><svg viewBox="0 0 24 24"><path d="${IKON[i]}"/></svg>${n}</button>`).join('');
 }
 document.addEventListener('click',async e=>{
+  if(e.target.id==='tirai'){document.body.classList.remove('menu');return}
   const x=e.target.closest('button,td[data-agenda]');if(!x)return;const d=x.dataset;
-  if(d.tab){S.tab=d.tab;S.ubah=S.atur=S.agenda=S.jenis=S.resep=S.ubahR=null;gambar();scrollTo(0,0)}
+  if(x.id==='bukaMenu'){document.body.classList.add('menu');return}
+  if(d.tab)document.body.classList.remove('menu');
+  if(d.tab){S.tab=d.tab;S.ubah=S.atur=S.agenda=S.jenis=S.resep=S.ubahR=S.acara=null;gambar();scrollTo(0,0)}
+  else if(d.acara!==undefined){S.acara=d.acara||null;gambar();scrollTo(0,0)}
+  else if(d.ktgl){S.ktgl=d.ktgl;gambar()}
+  else if(d.geserbulan){const [y,m]=S.kbulan.split('-').map(Number),n=new Date(Date.UTC(y,m-1+ +d.geserbulan,1)).toISOString().slice(0,7);S.kbulan=n;S.ktgl=n+'-01';gambar()}
   else if(d.model){TAMPIL[d.model]=d.v;simpanTampil();S.ubah=null;gambar()}
   else if(d.rhari){S.rhari=+d.rhari;gambar()}
   else if(d.resep!==undefined){S.resep=d.resep||null;S.ubahR=null;gambar();scrollTo(0,0)}
@@ -585,11 +715,12 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('change',async e=>{
   const x=e.target,d=x.dataset;
-  if(x.id==='peran'){SAYA={peran:x.value,nama:{istri:'Ibu',suami:'Ayah',anak:'Kakak'}[x.value]};S.untuk=null;S.buku='rumah';S.chat=[];S.rhari=null}
+  if(x.id==='peran'){SAYA={peran:x.value,nama:{istri:'Ibu',suami:'Ayah',anak:'Kakak'}[x.value]};S.untuk=null;S.buku='rumah';S.chat=[];S.rhari=null;S.orang=null}
   else if(x.id==='per')S.per=x.value;
   else if(d.tampil){TAMPIL[d.tampil]=x.value;simpanTampil();terapkan()}
   else if(x.name==='frekuensi'&&x.form?.id==='fAgenda'){x.form.dataset.f=x.value;if(x.value==='harian')x.form.querySelectorAll('.mgg input').forEach(c=>c.checked=true);return}
   else if(d.cek)await tulis('ceklis',x.checked?'tambah':'hapus',{agenda_id:+d.cek,tanggal:d.tgl});
+  else if(d.latihan)await tulis('latihan_log',x.checked?'tambah':'hapus',{peran:SAYA.peran,tanggal:d.tgl,sesi:d.latihan});
   else if(d.amal)await tulis('amalan_cek',x.checked?'tambah':'hapus',{amalan_id:+d.amal,tanggal:d.tgl});
   else if(d.juz)await tulis('quran','tambah',{peran:SAYA.peran,tanggal:d.juz,juz:Math.min(30,Math.max(0,+x.value||0))});
   else if(d.beli)await tulis('barang','ubah',{id:+d.beli,dibeli:x.checked});
@@ -639,6 +770,29 @@ document.addEventListener('submit',async e=>{
     const b=D.buku.find(x=>x.id===form.dataset.buku);
     if(!await tulis('buku','ubah',{id:b.id,saldo_awal:Math.round(Number(f.saldo_awal)||0),...(b.pemilik===SAYA.peran?{privat:!!f.privat}:{})}))return;
     alert('Tersimpan')}
+  else if(id==='fAcara'){
+    if(f.sampai&&f.sampai<f.tanggal){alert('Tanggal "sampai" tidak boleh sebelum tanggal mulai');return}
+    const isi={judul:f.judul.trim(),tanggal:f.tanggal,sampai:f.sampai||null,jam:f.jam,jenis:f.jenis,untuk:f.untuk,catatan:f.catatan,ingatkan:!!f.ingatkan,diingatkan:null};
+    if(!(S.acara==='baru'?await tulis('acara','tambah',isi):await tulis('acara','ubah',{id:+S.acara,...isi})))return;
+    S.acara=null;S.ktgl=f.tanggal;S.kbulan=f.tanggal.slice(0,7)}
+  else if(id==='fSehat'){
+    const n=k=>Number(String(f[k]).replace(',','.'));const q={peran:SAYA.peran,tinggi:n('tinggi'),berat:n('berat'),usia:Math.round(n('usia')),aktivitas:+f.aktivitas,hamil:!!f.hamil};
+    if(!(q.tinggi>=100&&q.tinggi<=230&&q.berat>=30&&q.berat<=250&&q.usia>=18&&q.usia<=80)){alert('Periksa lagi tinggi, berat, dan usia');return}
+    q.target_kal=hitungGizi(q,SAYA.peran).target;
+    if(!await tulis('sehat_profil','tambah',q))return;
+    await tulis('berat_log','tambah',{peran:SAYA.peran,tanggal:hariIni(),berat:q.berat});S.sehat='ringkas'}
+  else if(id==='fBerat'){
+    const b=Number(f.berat.replace(',','.'));if(!(b>=30&&b<=250)){alert('Berat tidak sesuai');return}
+    if(!await tulis('berat_log','tambah',{peran:SAYA.peran,tanggal:hariIni(),berat:b}))return;
+    const p=profil(SAYA.peran);if(p){const q={...p,berat:b};await tulis('sehat_profil','tambah',{peran:SAYA.peran,tinggi:p.tinggi,berat:b,usia:p.usia,aktivitas:p.aktivitas,hamil:p.hamil,target_kal:hitungGizi(q,SAYA.peran)?.target??null})}}
+  else if(id==='fMakan'){
+    const {ok,tidak}=bacaMakan(f.teks,D.makanan);
+    for(const m of ok)if(!await tulis('makan_log','tambah',{peran:SAYA.peran,tanggal:hariIni(),...m}))return;
+    if(tidak.length)alert('Belum dikenal: '+tidak.join(', ')+'. Tulis kalorinya, mis. "'+tidak[0]+' 250 kal", atau tambahkan di Daftar makanan.')}
+  else if(id==='fMakanan'){
+    if(D.makanan.some(m=>m.nama.toLowerCase()===f.nama.trim().toLowerCase())){alert('Makanan itu sudah ada');return}
+    await tulis('makanan','tambah',{nama:f.nama.trim(),porsi:f.porsi.trim()||'1 porsi',gram:0,kalori:Math.round(+f.kalori),protein:0,alias:''})}
+  else if(id==='fVitamin'){await tulis('vitamin','tambah',{peran:SAYA.peran,nama:f.nama.trim(),jam:f.jam.slice(0,5),aktif:true})}
   else if(id==='fResep'){
     const isi={nama:f.nama.trim(),kategori:f.kategori.trim(),porsi:f.porsi.trim(),waktu:f.waktu.trim(),bahan:f.bahan,langkah:f.langkah,catatan:f.catatan,favorit:!!f.favorit};
     if(!(S.resep==='baru'?await tulis('resep','tambah',isi):await tulis('resep','ubah',{id:+S.resep,...isi})))return;

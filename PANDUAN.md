@@ -14,6 +14,8 @@ Grup WhatsApp → Fonnte (nomor bot) → Supabase → web. Cadangan harian → G
 
 5. SQL Editor: jalankan `supabase/4_ramadhan_resep.sql` (Ramadhan, Resep, warna jadwal).
 
+6. SQL Editor: jalankan `supabase/5_kalender_sehat.sql` (Kalender, Sehat, pengingat), lalu perbarui fungsi WhatsApp.
+
 ## 2. Fungsi server
 Edge Functions: buat `wa-webhook` (index.ts + parser.js) dan `cadangan` (index.ts). Untuk keduanya **matikan "Verify JWT"**; masing-masing memakai kunci sendiri.
 Secrets: `WEBHOOK_KEY`, `BACKUP_KEY` (dua teks acak panjang yang berbeda) dan `FONNTE_TOKEN`.

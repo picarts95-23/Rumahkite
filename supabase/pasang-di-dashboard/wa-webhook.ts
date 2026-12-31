@@ -116,7 +116,99 @@ async function ringkas(buku: any) {
   return `📊 ${buku.nama} (${a} s.d. ${b})\nMasuk: ${rupiah(s.masuk)}\nKeluar: ${rupiah(s.keluar)}\nSaldo: ${rupiah(s.saldo)}`;
 }
 
+// ---------- kalender & program sehat ----------
+const jamMenit = () => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Pontianak", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
+const keMenit = (j: string) => +j.slice(0, 2) * 60 + +j.slice(3, 5);
+async function pengingat() {
+  const { data: grup } = await db.from("grup").select("*").limit(1).maybeSingle();
+  if (!grup) return "tanpa grup";
+  const hari = hariIni(), kini = keMenit(jamMenit());
+  const besok = new Date(Date.parse(hari + "T00:00:00Z") + 864e5).toISOString().slice(0, 10);
+  const { data: vit } = await db.from("vitamin").select("*").eq("aktif", true);
+  const { data: org } = await db.from("anggota").select("*");
+  const nama = (p: string) => (org ?? []).find((o: any) => o.peran === p)?.nama ?? p;
+  let n = 0;
+  for (const v of vit ?? []) {
+    const lewat = kini - keMenit(v.jam);
+    if (v.terakhir === hari || lewat < 0 || lewat > 60) continue;
+    await db.from("vitamin").update({ terakhir: hari }).eq("id", v.id);
+    await balas(grup.id, `💊 Pengingat untuk ${nama(v.peran)}: ${v.nama}`); n++;
+  }
+  // Acara diingatkan sehari sebelumnya, mulai pukul 06.00.
+  if (kini >= 360) {
+    const { data: ac } = await db.from("acara").select("*").eq("ingatkan", true).in("tanggal", [hari, besok]);
+    for (const a of ac ?? []) {
+      if (a.diingatkan === hari) continue;
+      await db.from("acara").update({ diingatkan: hari }).eq("id", a.id);
+      await balas(grup.id, `📅 ${a.tanggal === hari ? "Hari ini" : "Besok"}: ${a.judul}${a.jam ? " pukul " + a.jam : ""}`); n++;
+    }
+  }
+  return "terkirim " + n;
+}
+async function sehat(orang: any, pesan: string): Promise<string | null> {
+  const t = pesan.trim(), hari = hariIni(), peran = orang.peran;
+  if (peran === "anak") return null;
+  const b = t.match(/^berat\s*:?\s*(\d{2,3}(?:[.,]\d{1,2})?)\s*(kg)?$/i);
+  if (b) {
+    const berat = +b[1].replace(",", ".");
+    const { error } = await db.from("berat_log").upsert({ peran, tanggal: hari, berat }, { onConflict: "peran,tanggal" });
+    if (error) return "❌ Berat belum tersimpan.";
+    await db.from("sehat_profil").update({ berat }).eq("peran", peran);
+    return `⚖️ ${orang.nama}: ${berat.toLocaleString("id-ID")} kg tercatat.`;
+  }
+  if (/^latihan( selesai| sudah)?$/i.test(t)) {
+    const { error } = await db.from("latihan_log").upsert({ peran, tanggal: hari, sesi: "Latihan" }, { onConflict: "peran,tanggal,sesi" });
+    return error ? "❌ Latihan belum tersimpan." : `💪 Mantap ${orang.nama}, latihan hari ini tercatat.`;
+  }
+  if (!/^(kal|kalori)\b/i.test(t)) return null;
+  const { data: daftar, error: e1 } = await db.from("makanan").select("*");
+  if (e1) return "ℹ️ Catatan kalori belum diaktifkan.";
+  const { ok, tidak } = bacaMakan(t, daftar ?? []);
+  if (ok.length) {
+    const { error } = await db.from("makan_log").insert(ok.map((x: any) => ({ peran, tanggal: hari, ...x })));
+    if (error) return "❌ Gagal mencatat makanan.";
+  }
+  const { data: log } = await db.from("makan_log").select("*").eq("peran", peran).eq("tanggal", hari);
+  const total = (log ?? []).reduce((s: number, x: any) => s + x.kalori, 0);
+  const { data: prof } = await db.from("sehat_profil").select("*").eq("peran", peran).maybeSingle();
+  return (ok.length ? ok.map((x: any) => `🍽️ ${x.nama} ±${x.kalori} kkal`).join("\n") + "\n" : "")
+    + (tidak.length ? `❓ Belum dikenal: ${tidak.join(", ")}. Tulis dengan angka, mis. kal ${tidak[0]} 250 kal\n` : "")
+    + `Total ${orang.nama} hari ini: ${total} kkal` + (prof?.target_kal ? ` dari target ${prof.target_kal}` : "");
+}
+
+
+// ---------- catatan makan: "kal nasi putih 2, telur rebus, soto 350 kal" ----------
+function bacaMakan(teks,daftar){
+  const ok=[],tidak=[];
+  for(let s of String(teks).replace(/^\s*(kalori|kal)\b\s*:?/i,'').split(/,(?!\d)|\n|\+|\bdan\b/i)){
+    s=s.trim().toLowerCase();if(!s)continue;
+    let kal=0,gram=0,jumlah=0,m;
+    if((m=s.match(/(\d+(?:[.,]\d+)?)\s*(kkal|kalori|kal)\b/))){kal=Math.round(+m[1].replace(',','.'));s=s.replace(m[0],' ')}
+    else if((m=s.match(/(\d+(?:[.,]\d+)?)\s*(gram|gr|g|ml)\b/))){gram=+m[1].replace(',','.');s=s.replace(m[0],' ')}
+    else if((m=s.match(/(^|\s)(1\/2|setengah|\d+(?:[.,]\d+)?)(?=\s|$)/))){
+      const x=/1\/2|setengah/.test(m[2])?0.5:+m[2].replace(',','.');
+      if(x>=30)kal=Math.round(x);else jumlah=x;
+      s=s.replace(m[0],' ')}
+    s=s.replace(/\b(porsi|buah|butir|potong|centong|piring|mangkuk|gelas|sendok)\b/g,' ').replace(/\s+/g,' ').trim();
+    const teksnya=' '+s+' ';let pas=null,skor=0;
+    for(const f of daftar)for(const a of [f.nama,...String(f.alias||'').split(',')]){
+      const x=a.trim().toLowerCase();if(x&&teksnya.includes(' '+x+' ')&&x.length>skor){skor=x.length;pas=f}}
+    if(kal>0&&kal<=5000)ok.push({nama:s||'Makanan',jumlah:1,kalori:kal,protein:pas&&pas.nama.toLowerCase()===s?Number(pas.protein):0});
+    else if(pas){const n=gram&&pas.gram?gram/pas.gram:(jumlah||1);
+      if(n>0&&n<=20)ok.push({nama:pas.nama,jumlah:Math.round(n*100)/100,kalori:Math.round(pas.kalori*n),protein:Math.round(pas.protein*n*10)/10});else tidak.push(s)}
+    else if(s)tidak.push(s);
+  }
+  return {ok,tidak};
+}
+
 Deno.serve(async (req) => {
+  // Pengingat vitamin dan acara, dipanggil jadwal database (bukan Fonnte).
+  const tanda = req.headers.get("x-pengingat");
+  if (tanda) {
+    const { data: sah } = await db.rpc("cek_pengingat", { t: tanda });
+    if (!sah) return new Response("ditolak", { status: 401 });
+    return new Response(await pengingat());
+  }
   const url = new URL(req.url);
   if (!KUNCI || url.searchParams.get("key") !== KUNCI) return new Response("ditolak", { status: 401 });
   if (req.method !== "POST") return new Response("ok");
@@ -134,6 +226,8 @@ Deno.serve(async (req) => {
   const diterima = !!orang && (!body.member || !!grup);
   await db.from("log_webhook").insert({ pengirim: tujuan, anggota: nomor, diterima });
   if (!diterima) return new Response("diabaikan");
+  const jawab = await sehat(orang, pesan);
+  if (jawab) { await balas(tujuan, jawab); return new Response("ok"); }
 
   const { data: semuaBuku } = await db.from("buku").select("*");
   const boleh = orang.peran === "anak" ? [] : (semuaBuku ?? []).filter((b: any) => b.id === "rumah" || b.id === orang.peran);
@@ -150,7 +244,7 @@ Deno.serve(async (req) => {
 
   if (hasil.jenis === "perintah") {
     if (hasil.perintah === "bantuan") {
-      await balas(tujuan, "ℹ️ Contoh:\ngalon 22rb\nsayur 15.000 bayam\npribadi jajan 40rb\nmasuk 1jt nafkah\n\nPerintah: saldo | saldo pribadi | agenda | batal");
+      await balas(tujuan, "ℹ️ Contoh:\ngalon 22rb\nsayur 15.000 bayam\npribadi jajan 40rb\nmasuk 1jt nafkah\n\nSehat: kal nasi putih 1, telur rebus | berat 61 | latihan selesai\n\nPerintah: saldo | saldo pribadi | agenda | batal");
     } else if (hasil.perintah === "batal") {
       const { data: t } = await db.from("transaksi").select("*").eq("nomor", nomor)
         .order("dibuat", { ascending: false }).limit(1).maybeSingle();

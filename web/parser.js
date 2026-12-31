@@ -79,3 +79,27 @@ export function rentang(p,mulai){
   return mulai>1?[iso(new Date(Date.UTC(y,m-2,mulai))),iso(new Date(Date.UTC(y,m-1,mulai-1)))]
     :[iso(new Date(Date.UTC(y,m-1,1))),iso(new Date(Date.UTC(y,m,0)))];
 }
+
+// ---------- catatan makan: "kal nasi putih 2, telur rebus, soto 350 kal" ----------
+export function bacaMakan(teks,daftar){
+  const ok=[],tidak=[];
+  for(let s of String(teks).replace(/^\s*(kalori|kal)\b\s*:?/i,'').split(/,(?!\d)|\n|\+|\bdan\b/i)){
+    s=s.trim().toLowerCase();if(!s)continue;
+    let kal=0,gram=0,jumlah=0,m;
+    if((m=s.match(/(\d+(?:[.,]\d+)?)\s*(kkal|kalori|kal)\b/))){kal=Math.round(+m[1].replace(',','.'));s=s.replace(m[0],' ')}
+    else if((m=s.match(/(\d+(?:[.,]\d+)?)\s*(gram|gr|g|ml)\b/))){gram=+m[1].replace(',','.');s=s.replace(m[0],' ')}
+    else if((m=s.match(/(^|\s)(1\/2|setengah|\d+(?:[.,]\d+)?)(?=\s|$)/))){
+      const x=/1\/2|setengah/.test(m[2])?0.5:+m[2].replace(',','.');
+      if(x>=30)kal=Math.round(x);else jumlah=x;
+      s=s.replace(m[0],' ')}
+    s=s.replace(/\b(porsi|buah|butir|potong|centong|piring|mangkuk|gelas|sendok)\b/g,' ').replace(/\s+/g,' ').trim();
+    const teksnya=' '+s+' ';let pas=null,skor=0;
+    for(const f of daftar)for(const a of [f.nama,...String(f.alias||'').split(',')]){
+      const x=a.trim().toLowerCase();if(x&&teksnya.includes(' '+x+' ')&&x.length>skor){skor=x.length;pas=f}}
+    if(kal>0&&kal<=5000)ok.push({nama:s||'Makanan',jumlah:1,kalori:kal,protein:pas&&pas.nama.toLowerCase()===s?Number(pas.protein):0});
+    else if(pas){const n=gram&&pas.gram?gram/pas.gram:(jumlah||1);
+      if(n>0&&n<=20)ok.push({nama:pas.nama,jumlah:Math.round(n*100)/100,kalori:Math.round(pas.kalori*n),protein:Math.round(pas.protein*n*10)/10});else tidak.push(s)}
+    else if(s)tidak.push(s);
+  }
+  return {ok,tidak};
+}
