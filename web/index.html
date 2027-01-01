@@ -1078,7 +1078,7 @@ function vJurnal(){
   <div class="tumpuk"><div class="kartu"><h2>7 hari terakhir</h2><div class="pekanrasa">${pekan.map(d=>`<div><span>${rasaInfo(jurnalKu(d)?.perasaan)?.[1]||'·'}</span><small>${tgl(d,{weekday:'short'})}</small></div>`).join('')}</div></div>
   <div class="kartu"><h2>Catatan sebelumnya</h2>${saya.slice(0,20).map(x=>`<button class="menu" data-bukajurnal="${x.tanggal}">${bul(rasaInfo(x.perasaan)?.[1]||'📝')}<span class="isi"><b>${tgl(x.tanggal,{day:'numeric',month:'short',year:'numeric'})}</b><small>${esc((x.catatan||x.syukur||'Tanpa catatan').slice(0,70))}</small></span></button>`).join('')||kosong('Belum ada catatan.')}</div><p class="redup">Jurnal ini teman refleksi, bukan pengganti psikolog. ${BANTUAN}</p></div></div>`;
 }
-const BELUM4='<div class="kartu ingat">Fitur ini belum diaktifkan di database. Jalankan file <b>Rumah-Kita-langkah.sql</b> di SQL Editor Supabase, lalu muat ulang.</div>';
+const BELUM4='<div class="kartu ingat">Fitur ini belum diaktifkan di database. Jalankan isi file <b>Rumah-Kita-langkah</b> di SQL Editor Supabase, lalu muat ulang.</div>';
 
 /* ---------- program pribadi ---------- */
 const progDari=o=>D.program_pribadi.find(x=>x.peran===o)?.data;
