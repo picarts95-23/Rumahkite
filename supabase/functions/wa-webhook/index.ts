@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { bacaPesan, rupiah, periode, rentang, bacaMakan } from "./parser.js";
+import { bacaPesan, rupiah, periode, rentang, bacaMakan, tebakMakan } from "./parser.js";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const KUNCI = Deno.env.get("WEBHOOK_KEY") ?? "";
@@ -110,10 +110,18 @@ async function sehat(orang: any, pesan: string): Promise<string | null> {
     const { error } = await db.from("latihan_log").upsert({ peran, tanggal: hari, sesi: "Latihan" }, { onConflict: "peran,tanggal,sesi" });
     return error ? "❌ Latihan belum tersimpan." : `💪 Mantap ${orang.nama}, latihan hari ini tercatat.`;
   }
-  if (!/^(kal|kalori)\b/i.test(t)) return null;
+  if (/^batal makan$/i.test(t)) {
+    const { data: x } = await db.from("makan_log").select("*").eq("peran", peran).eq("tanggal", hari).order("id", { ascending: false }).limit(1).maybeSingle();
+    if (!x) return "ℹ️ Belum ada catatan makan hari ini.";
+    await db.from("makan_log").delete().eq("id", x.id);
+    return `❌ Catatan makan dibatalkan: ${x.nama} ±${x.kalori} kkal`;
+  }
+  const pakaiKal = /^(kal|kalori)\b/i.test(t);
   const { data: daftar, error: e1 } = await db.from("makanan").select("*");
-  if (e1) return "ℹ️ Catatan kalori belum diaktifkan.";
-  const { ok, tidak } = bacaMakan(t, daftar ?? []);
+  if (e1) return pakaiKal ? "ℹ️ Catatan kalori belum diaktifkan." : null;
+  const terbaca = pakaiKal ? bacaMakan(t, daftar ?? []) : tebakMakan(t, daftar ?? []);
+  if (!terbaca) return null;
+  const { ok, tidak } = terbaca;
   if (ok.length) {
     const { error } = await db.from("makan_log").insert(ok.map((x: any) => ({ peran, tanggal: hari, ...x })));
     if (error) return "❌ Gagal mencatat makanan.";
@@ -122,7 +130,7 @@ async function sehat(orang: any, pesan: string): Promise<string | null> {
   const total = (log ?? []).reduce((s: number, x: any) => s + x.kalori, 0);
   const { data: prof } = await db.from("sehat_profil").select("*").eq("peran", peran).maybeSingle();
   return (ok.length ? ok.map((x: any) => `🍽️ ${x.nama} ±${x.kalori} kkal`).join("\n") + "\n" : "")
-    + (tidak.length ? `❓ Belum dikenal: ${tidak.join(", ")}. Tulis dengan angka, mis. kal ${tidak[0]} 250 kal\n` : "")
+    + (tidak.length ? `❓ Belum dikenal: ${tidak.join(", ")}. Tulis dengan kalorinya, mis. kal ${tidak[0]} 250 kal\n` : "")
     + `Total ${orang.nama} hari ini: ${total} kkal` + (prof?.target_kal ? ` dari target ${prof.target_kal}` : "");
 }
 
@@ -169,7 +177,7 @@ Deno.serve(async (req) => {
 
   if (hasil.jenis === "perintah") {
     if (hasil.perintah === "bantuan") {
-      await balas(tujuan, "ℹ️ Contoh:\ngalon 22rb\nsayur 15.000 bayam\npribadi jajan 40rb\nmasuk 1jt nafkah\n\nSehat: kal nasi putih 1, telur rebus | berat 61 | latihan selesai\n\nPerintah: saldo | saldo pribadi | agenda | pengingat | batal");
+      await balas(tujuan, "ℹ️ Contoh:\ngalon 22rb\nsayur 15.000 bayam\npribadi jajan 40rb\nmasuk 1jt nafkah\n\nSehat:\nsarapan nasi 1, telur rebus 2\nbatal makan | berat 61 | latihan selesai\n\nPerintah: saldo | saldo pribadi | agenda | pengingat | batal");
     } else if (hasil.perintah === "batal") {
       const { data: t } = await db.from("transaksi").select("*").eq("nomor", nomor)
         .order("dibuat", { ascending: false }).limit(1).maybeSingle();

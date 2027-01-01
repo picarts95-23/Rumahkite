@@ -1,4 +1,4 @@
-# Rumah Kita: panduan pemasangan
+# Rumah Kite: panduan pemasangan
 
 Grup WhatsApp → Fonnte (nomor bot) → Supabase → web. Cadangan harian → Google Spreadsheet.
 
@@ -43,6 +43,10 @@ Jalankan `supabase/8_pribadi.sql` di SQL Editor. Program makan dan latihan priba
 - Jurnal dan riwayat kesehatan: hanya pemiliknya lewat aplikasi (pemegang akun database tetap bisa melihat tabel). Tidak ikut cadangan Spreadsheet.
 - Program dan foto profil: terlihat oleh suami dan istri.
 - Atur → Menu & kunci: sembunyikan menu atau kunci dengan PIN (berlaku per perangkat).
+
+## 7. Judul kategori dan catat makan tanpa "kal"
+Jalankan `supabase/9_judul_kategori.sql`, lalu perbarui fungsi `smart-handler` dengan isi `supabase/pasang-di-dashboard/wa-webhook.ts`.
+Di grup: `sarapan nasi 1, telur rebus 2` atau `nasi 1, tempe 2`; batalkan dengan `batal makan`.
 
 ## Siapa melihat apa
 | | Suami/Istri | Anak |

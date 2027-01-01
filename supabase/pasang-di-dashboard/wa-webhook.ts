@@ -84,6 +84,49 @@ function rentang(p,mulai){
     :[iso(new Date(Date.UTC(y,m-1,1))),iso(new Date(Date.UTC(y,m,0)))];
 }
 
+// ---------- catatan makan: "kal nasi putih 2, telur rebus, soto 350 kal" ----------
+function bacaMakan(teks,daftar){
+  const ok=[],tidak=[];
+  for(let s of String(teks).replace(/^\s*(kalori|kal)\b\s*:?/i,'').split(/,(?!\d)|\n|\+|\bdan\b/i)){
+    s=s.trim().toLowerCase();if(!s)continue;
+    let kal=0,gram=0,jumlah=0,m;
+    if((m=s.match(/(\d+(?:[.,]\d+)?)\s*(kkal|kalori|kal)\b/))){kal=Math.round(+m[1].replace(',','.'));s=s.replace(m[0],' ')}
+    else if((m=s.match(/(\d+(?:[.,]\d+)?)\s*(gram|gr|g|ml)\b/))){gram=+m[1].replace(',','.');s=s.replace(m[0],' ')}
+    else if((m=s.match(/(^|\s)(1\/2|setengah|\d+(?:[.,]\d+)?)(?=\s|$)/))){
+      const x=/1\/2|setengah/.test(m[2])?0.5:+m[2].replace(',','.');
+      if(x>=30)kal=Math.round(x);else jumlah=x;
+      s=s.replace(m[0],' ')}
+    s=s.replace(/\b(porsi|buah|butir|potong|centong|piring|mangkuk|gelas|sendok)\b/g,' ').replace(/\s+/g,' ').trim();
+    const teksnya=' '+s+' ';let pas=null,skor=0;
+    for(const f of daftar)for(const a of [f.nama,...String(f.alias||'').split(',')]){
+      const x=a.trim().toLowerCase();if(x&&teksnya.includes(' '+x+' ')&&x.length>skor){skor=x.length;pas=f}}
+    if(kal>0&&kal<=5000)ok.push({nama:s||'Makanan',jumlah:1,kalori:kal,protein:pas&&pas.nama.toLowerCase()===s?Number(pas.protein):0});
+    else if(pas){const n=gram&&pas.gram?gram/pas.gram:(jumlah||1);
+      if(n>0&&n<=20)ok.push({nama:pas.nama,jumlah:Math.round(n*100)/100,kalori:Math.round(pas.kalori*n),protein:Math.round(pas.protein*n*10)/10});else tidak.push(s)}
+    else if(s)tidak.push(s);
+  }
+  return {ok,tidak};
+}
+
+// ---------- catat makan tanpa "kal": "sarapan nasi 1, telur rebus 2" atau "nasi 1, tempe 2" ----------
+const AWAL_MAKAN=/^\s*(?:(?:sudah|udah|sdh|tadi|barusan)\s+)?(?:sarapan|makan(?:\s+(?:pagi|siang|malam))?|ngemil|camilan|cemilan|minum)(?=[\s:,])\s*:?\s*/i;
+const BUKAN_MAKAN=/\?|\b(mau|nanti|besok|beli|masak|masakin|yuk|ayo|apa|mana|belum|jangan|tolong|dong)\b/i;
+function tebakMakan(pesan,daftar){
+  const t=String(pesan||'').trim();
+  if(!t||t.length>160||BUKAN_MAKAN.test(t)||cariNominal(t))return null;
+  const m=t.match(AWAL_MAKAN);
+  const isi=(m?t.slice(m[0].length):t).replace(/\b(sama|pakai|pake|dengan|plus)\b/gi,',').trim();
+  const bagian=isi.split(/,(?!\d)|\n|\+|\bdan\b/i).map(s=>s.trim().toLowerCase()).filter(Boolean);
+  if(!bagian.length||bagian.some(s=>s.split(/\s+/).length>5))return null;
+  const h=bacaMakan(bagian.join(', '),daftar);
+  if(!h.ok.length)return null;
+  if(m)return h;
+  // Tanpa kata "sarapan/makan": hanya bila tiap bagian persis nama makanan dan pesannya berupa daftar.
+  const nama=new Set(daftar.flatMap(f=>[f.nama,...String(f.alias||'').split(',')]).map(x=>x.trim().toLowerCase()).filter(Boolean));
+  const inti=s=>s.replace(/\d+([.,\/]\d+)?/g,' ').replace(/\b(porsi|buah|butir|potong|centong|piring|mangkuk|gelas|sendok|setengah|ekor|gram|gr|g|ml|sdm)\b/g,' ').replace(/\s+/g,' ').trim();
+  if(h.tidak.length||!bagian.every(s=>nama.has(inti(s)))||!(bagian.length>1||/\d/.test(isi)))return null;
+  return h;
+}
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const KUNCI = Deno.env.get("WEBHOOK_KEY") ?? "";
@@ -194,10 +237,18 @@ async function sehat(orang: any, pesan: string): Promise<string | null> {
     const { error } = await db.from("latihan_log").upsert({ peran, tanggal: hari, sesi: "Latihan" }, { onConflict: "peran,tanggal,sesi" });
     return error ? "❌ Latihan belum tersimpan." : `💪 Mantap ${orang.nama}, latihan hari ini tercatat.`;
   }
-  if (!/^(kal|kalori)\b/i.test(t)) return null;
+  if (/^batal makan$/i.test(t)) {
+    const { data: x } = await db.from("makan_log").select("*").eq("peran", peran).eq("tanggal", hari).order("id", { ascending: false }).limit(1).maybeSingle();
+    if (!x) return "ℹ️ Belum ada catatan makan hari ini.";
+    await db.from("makan_log").delete().eq("id", x.id);
+    return `❌ Catatan makan dibatalkan: ${x.nama} ±${x.kalori} kkal`;
+  }
+  const pakaiKal = /^(kal|kalori)\b/i.test(t);
   const { data: daftar, error: e1 } = await db.from("makanan").select("*");
-  if (e1) return "ℹ️ Catatan kalori belum diaktifkan.";
-  const { ok, tidak } = bacaMakan(t, daftar ?? []);
+  if (e1) return pakaiKal ? "ℹ️ Catatan kalori belum diaktifkan." : null;
+  const terbaca = pakaiKal ? bacaMakan(t, daftar ?? []) : tebakMakan(t, daftar ?? []);
+  if (!terbaca) return null;
+  const { ok, tidak } = terbaca;
   if (ok.length) {
     const { error } = await db.from("makan_log").insert(ok.map((x: any) => ({ peran, tanggal: hari, ...x })));
     if (error) return "❌ Gagal mencatat makanan.";
@@ -206,33 +257,8 @@ async function sehat(orang: any, pesan: string): Promise<string | null> {
   const total = (log ?? []).reduce((s: number, x: any) => s + x.kalori, 0);
   const { data: prof } = await db.from("sehat_profil").select("*").eq("peran", peran).maybeSingle();
   return (ok.length ? ok.map((x: any) => `🍽️ ${x.nama} ±${x.kalori} kkal`).join("\n") + "\n" : "")
-    + (tidak.length ? `❓ Belum dikenal: ${tidak.join(", ")}. Tulis dengan angka, mis. kal ${tidak[0]} 250 kal\n` : "")
+    + (tidak.length ? `❓ Belum dikenal: ${tidak.join(", ")}. Tulis dengan kalorinya, mis. kal ${tidak[0]} 250 kal\n` : "")
     + `Total ${orang.nama} hari ini: ${total} kkal` + (prof?.target_kal ? ` dari target ${prof.target_kal}` : "");
-}
-
-
-// ---------- catatan makan: "kal nasi putih 2, telur rebus, soto 350 kal" ----------
-function bacaMakan(teks,daftar){
-  const ok=[],tidak=[];
-  for(let s of String(teks).replace(/^\s*(kalori|kal)\b\s*:?/i,'').split(/,(?!\d)|\n|\+|\bdan\b/i)){
-    s=s.trim().toLowerCase();if(!s)continue;
-    let kal=0,gram=0,jumlah=0,m;
-    if((m=s.match(/(\d+(?:[.,]\d+)?)\s*(kkal|kalori|kal)\b/))){kal=Math.round(+m[1].replace(',','.'));s=s.replace(m[0],' ')}
-    else if((m=s.match(/(\d+(?:[.,]\d+)?)\s*(gram|gr|g|ml)\b/))){gram=+m[1].replace(',','.');s=s.replace(m[0],' ')}
-    else if((m=s.match(/(^|\s)(1\/2|setengah|\d+(?:[.,]\d+)?)(?=\s|$)/))){
-      const x=/1\/2|setengah/.test(m[2])?0.5:+m[2].replace(',','.');
-      if(x>=30)kal=Math.round(x);else jumlah=x;
-      s=s.replace(m[0],' ')}
-    s=s.replace(/\b(porsi|buah|butir|potong|centong|piring|mangkuk|gelas|sendok)\b/g,' ').replace(/\s+/g,' ').trim();
-    const teksnya=' '+s+' ';let pas=null,skor=0;
-    for(const f of daftar)for(const a of [f.nama,...String(f.alias||'').split(',')]){
-      const x=a.trim().toLowerCase();if(x&&teksnya.includes(' '+x+' ')&&x.length>skor){skor=x.length;pas=f}}
-    if(kal>0&&kal<=5000)ok.push({nama:s||'Makanan',jumlah:1,kalori:kal,protein:pas&&pas.nama.toLowerCase()===s?Number(pas.protein):0});
-    else if(pas){const n=gram&&pas.gram?gram/pas.gram:(jumlah||1);
-      if(n>0&&n<=20)ok.push({nama:pas.nama,jumlah:Math.round(n*100)/100,kalori:Math.round(pas.kalori*n),protein:Math.round(pas.protein*n*10)/10});else tidak.push(s)}
-    else if(s)tidak.push(s);
-  }
-  return {ok,tidak};
 }
 
 Deno.serve(async (req) => {
@@ -278,7 +304,7 @@ Deno.serve(async (req) => {
 
   if (hasil.jenis === "perintah") {
     if (hasil.perintah === "bantuan") {
-      await balas(tujuan, "ℹ️ Contoh:\ngalon 22rb\nsayur 15.000 bayam\npribadi jajan 40rb\nmasuk 1jt nafkah\n\nSehat: kal nasi putih 1, telur rebus | berat 61 | latihan selesai\n\nPerintah: saldo | saldo pribadi | agenda | pengingat | batal");
+      await balas(tujuan, "ℹ️ Contoh:\ngalon 22rb\nsayur 15.000 bayam\npribadi jajan 40rb\nmasuk 1jt nafkah\n\nSehat:\nsarapan nasi 1, telur rebus 2\nbatal makan | berat 61 | latihan selesai\n\nPerintah: saldo | saldo pribadi | agenda | pengingat | batal");
     } else if (hasil.perintah === "batal") {
       const { data: t } = await db.from("transaksi").select("*").eq("nomor", nomor)
         .order("dibuat", { ascending: false }).limit(1).maybeSingle();

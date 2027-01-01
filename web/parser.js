@@ -103,3 +103,23 @@ export function bacaMakan(teks,daftar){
   }
   return {ok,tidak};
 }
+
+// ---------- catat makan tanpa "kal": "sarapan nasi 1, telur rebus 2" atau "nasi 1, tempe 2" ----------
+const AWAL_MAKAN=/^\s*(?:(?:sudah|udah|sdh|tadi|barusan)\s+)?(?:sarapan|makan(?:\s+(?:pagi|siang|malam))?|ngemil|camilan|cemilan|minum)(?=[\s:,])\s*:?\s*/i;
+const BUKAN_MAKAN=/\?|\b(mau|nanti|besok|beli|masak|masakin|yuk|ayo|apa|mana|belum|jangan|tolong|dong)\b/i;
+export function tebakMakan(pesan,daftar){
+  const t=String(pesan||'').trim();
+  if(!t||t.length>160||BUKAN_MAKAN.test(t)||cariNominal(t))return null;
+  const m=t.match(AWAL_MAKAN);
+  const isi=(m?t.slice(m[0].length):t).replace(/\b(sama|pakai|pake|dengan|plus)\b/gi,',').trim();
+  const bagian=isi.split(/,(?!\d)|\n|\+|\bdan\b/i).map(s=>s.trim().toLowerCase()).filter(Boolean);
+  if(!bagian.length||bagian.some(s=>s.split(/\s+/).length>5))return null;
+  const h=bacaMakan(bagian.join(', '),daftar);
+  if(!h.ok.length)return null;
+  if(m)return h;
+  // Tanpa kata "sarapan/makan": hanya bila tiap bagian persis nama makanan dan pesannya berupa daftar.
+  const nama=new Set(daftar.flatMap(f=>[f.nama,...String(f.alias||'').split(',')]).map(x=>x.trim().toLowerCase()).filter(Boolean));
+  const inti=s=>s.replace(/\d+([.,\/]\d+)?/g,' ').replace(/\b(porsi|buah|butir|potong|centong|piring|mangkuk|gelas|sendok|setengah|ekor|gram|gr|g|ml|sdm)\b/g,' ').replace(/\s+/g,' ').trim();
+  if(h.tidak.length||!bagian.every(s=>nama.has(inti(s)))||!(bagian.length>1||/\d/.test(isi)))return null;
+  return h;
+}
