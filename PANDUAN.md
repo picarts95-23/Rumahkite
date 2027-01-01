@@ -38,6 +38,12 @@ Isi `web/config.js` (Project URL dan anon/publishable key, **bukan** service_rol
 Buat spreadsheet baru (jangan spreadsheet lama), tempel `cadangan-google-sheet/Kode.gs`, ikuti petunjuk di baris atasnya.
 Bagikan hanya kepada suami/istri. Cadangan berjalan tiap malam, satu arah (mengubah spreadsheet tidak mengubah web).
 
+## 6. Jurnal, program pribadi, foto, dan menu
+Jalankan `supabase/8_pribadi.sql` di SQL Editor. Program makan dan latihan pribadi disimpan di tabel `program_pribadi` (tidak ditaruh di GitHub).
+- Jurnal dan riwayat kesehatan: hanya pemiliknya lewat aplikasi (pemegang akun database tetap bisa melihat tabel). Tidak ikut cadangan Spreadsheet.
+- Program dan foto profil: terlihat oleh suami dan istri.
+- Atur → Menu & kunci: sembunyikan menu atau kunci dengan PIN (berlaku per perangkat).
+
 ## Siapa melihat apa
 | | Suami/Istri | Anak |
 |---|---|---|
